@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>מעקב מחירים</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50' y='67' font-size='54' text-anchor='middle' fill='white'>₪</text></svg>">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 12px; background: #f1f5f9; color: #0f172a; max-width: 600px; margin-inline: auto; }
+    .card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 12px; }
+    .card.editing { border: 2px solid #f59e0b; }
+
+    /* סרגל Google Drive */
+    .drive-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; background: #fff; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .drive-status { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #475569; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex-shrink: 0; }
+    .dot.ok { background: #16a34a; }
+    .dot.syncing { background: #2563eb; animation: pulse 1s infinite; }
+    .dot.warn { background: #f59e0b; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .drive-actions { display: flex; gap: 6px; }
+    button.btn-drive {
+      width: auto; padding: 7px 12px; font-size: 13px; font-weight: 600;
+      background: #0f172a; color: #fff; border-radius: 8px;
+    }
+    button.btn-drive.connected { background: #e2e8f0; color: #0f172a; }
+    button.btn-drive.warn { background: #d97706; color: #fff; }
+
+    form { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+    .input-with-btn { display: flex; gap: 6px; align-items: stretch; }
+    .input-with-btn input { flex: 1; min-width: 0; }
+    .actions { display: flex; gap: 8px; }
+    input, button { font-size: 16px; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; width: 100%; }
+    input:focus { outline: 2px solid #2563eb; border-color: transparent; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 700; cursor: pointer; }
+    button:active { background: #1d4ed8; }
+    button.scan-btn { width: auto; padding: 0 14px; background: #0f172a; color: #fff; font-size: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    button.scan-btn:active { background: #334155; }
+    button.save-edit { background: #d97706; }
+    button.cancel-edit { background: #e2e8f0; color: #0f172a; width: auto; padding-inline: 18px; display: none; }
+
+    /* מתג סימון מבצע / הנחה (קליק אחד) */
+    .promo-toggle {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc;
+      cursor: pointer; user-select: none; font-size: 15px; font-weight: 600; color: #334155;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .promo-toggle input[type="checkbox"] {
+      width: 20px; height: 20px; margin: 0; padding: 0; accent-color: #d97706; flex-shrink: 0;
+    }
+    .promo-toggle.active {
+      background: #fef3c7; border-color: #f59e0b; color: #92400e;
+    }
+
+    /* באנר הצלבת מוצר */
+    .match-hint {
+      display: none; font-size: 13px; padding: 9px 10px; border-radius: 8px; line-height: 1.45;
+      align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .match-hint.found { display: flex; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .match-hint.new-sku { display: flex; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .hint-chart-btn {
+      width: auto; padding: 5px 10px; font-size: 12px; font-weight: 700;
+      background: #15803d; color: #fff; border-radius: 6px; flex-shrink: 0;
+    }
+    .hint-chart-btn:active { background: #166534; }
+
+    /* השלמה אוטומטית למיקום */
+    .ac-wrap { position: relative; }
+    .ac-list {
+      position: absolute; top: calc(100% + 4px); right: 0; left: 0;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+      max-height: 210px; overflow-y: auto; z-index: 50; display: none;
+    }
+    .ac-list.open { display: block; }
+    .ac-item {
+      padding: 11px 12px; font-size: 15px; cursor: pointer;
+      border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:active, .ac-item:hover { background: #eff6ff; color: #1d4ed8; }
+    .ac-count { font-size: 12px; color: #94a3b8; }
+
+    .tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap; }
+    .tools span { font-size: 13px; color: #64748b; }
+    .tool-btns { display: flex; gap: 6px; }
+    .btn-small { width: auto; padding: 6px 11px; font-size: 13px; background: #e2e8f0; color: #0f172a; font-weight: 600; }
+    .btn-small:active { background: #cbd5e1; }
+    .search-wrap { margin-bottom: 10px; }
+    #search { border: 2px solid #94a3b8; }
+
+    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid #e2e8f0; gap: 6px; }
+    .item-row:last-child { border-bottom: none; }
+    .item-info { min-width: 0; flex: 1; }
+    .item-title { font-weight: 700; word-break: break-word; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; align-items: center; }
+    .sku-badge {
+      display: inline-block; font-size: 12px; font-family: ui-monospace, monospace;
+      background: #f1f5f9; color: #475569; padding: 1px 6px; border-radius: 5px;
+      border: 1px solid #e2e8f0;
+    }
+    .promo-badge {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      background: #fef3c7; color: #b45309; padding: 1px 6px; border-radius: 5px;
+      border: 1px solid #fcd34d;
+    }
+    .hist-badge {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      background: #eff6ff; color: #1d4ed8; padding: 1px 6px; border-radius: 5px;
+      border: 1px solid #bfdbfe; cursor: pointer;
+    }
+    .meta { font-size: 13px; color: #64748b; margin-top: 3px; }
+    .item-right { display: flex; align-items: center; gap: 1px; flex-shrink: 0; }
+    .price { font-size: 17px; font-weight: 700; white-space: nowrap; margin-left: 4px; }
+    .icon-btn { width: auto; padding: 6px 7px; background: none; font-size: 16px; border-radius: 6px; }
+    .chart-btn { color: #0f766e; }
+    .edit-btn { color: #2563eb; }
+    .del-btn { color: #ef4444; }
+    .empty { text-align: center; color: #94a3b8; padding: 16px 0; font-size: 14px; }
+
+    /* חלונית סריקת ברקוד */
+    .scanner-modal {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.92);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px; z-index: 1000;
+    }
+    .scanner-modal.open { display: flex; }
+    .scanner-box {
+      position: relative; width: 100%; max-width: 420px; aspect-ratio: 4 / 3;
+      background: #000; border-radius: 14px; overflow: hidden; border: 2px solid #38bdf8;
+    }
+    #scanVideo { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #qrReader { width: 100%; height: 100%; display: none; }
+    .scan-guide {
+      position: absolute; inset: 22% 10%; border: 2px solid #22c55e;
+      border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    .scanner-status { color: #e2e8f0; margin: 12px 0; font-size: 14px; text-align: center; }
+    .scanner-controls { display: flex; gap: 8px; width: 100%; max-width: 420px; }
+    .scanner-controls button { flex: 1; }
+    .btn-photo-fallback { background: #334155; }
+    .btn-close-scan { background: #ef4444; }
+    #hiddenQrDecode { display: none; }
+
+    /* חלונית היסטוריית מחירים וגרף */
+    .history-modal {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      display: none; align-items: flex-end; justify-content: center;
+      z-index: 950; padding: 0;
+    }
+    .history-modal.open { display: flex; }
+    @media (min-width: 600px) {
+      .history-modal { align-items: center; padding: 16px; }
+    }
+    .history-sheet {
+      background: #fff; width: 100%; max-width: 580px; max-height: 92vh;
+      border-radius: 18px 18px 0 0; overflow-y: auto; padding: 16px;
+      box-shadow: 0 -4px 24px rgba(15, 23, 42, 0.25);
+    }
+    @media (min-width: 600px) {
+      .history-sheet { border-radius: 16px; }
+    }
+    .history-header {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; margin-bottom: 12px;
+    }
+    .history-title { font-size: 18px; font-weight: 800; margin: 0; }
+    .history-sub { font-size: 12px; color: #64748b; margin-top: 3px; font-family: ui-monospace, monospace; }
+    .close-sheet-btn {
+      width: auto; padding: 6px 11px; background: #f1f5f9; color: #0f172a;
+      font-size: 16px; border-radius: 8px; flex-shrink: 0;
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .stat-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+      padding: 8px 10px; text-align: center;
+    }
+    .stat-box.best { background: #f0fdf4; border-color: #bbf7d0; }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat-val { font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .stat-box.best .stat-val { color: #15803d; }
+    .stat-sub { font-size: 11px; color: #475569; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .loc-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .loc-chip {
+      width: auto; padding: 6px 10px; font-size: 12px; font-weight: 600;
+      border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .loc-chip.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    .chart-card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+      padding: 10px 8px 6px; margin-bottom: 12px;
+    }
+    .chart-tooltip {
+      min-height: 22px; font-size: 13px; font-weight: 600; color: #1e293b;
+      text-align: center; margin-bottom: 6px;
+    }
+    .chart-legend {
+      display: flex; justify-content: center; gap: 14px; font-size: 11px;
+      color: #64748b; margin-top: 4px;
+    }
+    .chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .history-list-title { font-size: 13px; font-weight: 700; color: #475569; margin: 10px 0 6px; }
+    .hist-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 6px; border-bottom: 1px solid #f1f5f9; font-size: 14px; gap: 6px;
+    }
+    .hist-row:last-child { border-bottom: none; }
+    .hist-loc { display: flex; align-items: center; gap: 6px; font-weight: 600; flex-wrap: wrap; }
+    .hist-date { font-size: 12px; color: #64748b; }
+    .hist-price-wrap { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .delta { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
+    .delta.up { background: #fee2e2; color: #b91c1c; }
+    .delta.down { background: #dcfce7; color: #15803d; }
+    .delta.same { background: #f1f5f9; color: #64748b; }
+  </style>
+</head>
+<body>
+
+  <!-- סרגל חיבור וסנכרון ל-Google Drive -->
+  <div class="drive-bar">
+    <div class="drive-status">
+      <span id="driveDot" class="dot"></span>
+      <span id="driveText">מקומי בלבד (לא מחובר ל-Drive)</span>
+    </div>
+    <div class="drive-actions">
+      <button type="button" id="driveBtn" class="btn-drive">התחבר ל-Drive</button>
+    </div>
+  </div>
+
+  <div class="card" id="formCard">
+    <form id="addForm">
+      <div class="input-with-btn">
+        <input id="sku" list="skuList" placeholder="מק&quot;ט / ברקוד (אופציונלי)" autocomplete="off">
+        <button type="button" id="scanItemBtn" class="scan-btn" title="סרוק ברקוד להוספה">📷</button>
+      </div>
+
+      <input id="desc" list="descList" placeholder="תיאור / שם מוצר" required autocomplete="off">
+
+      <div id="matchHint" class="match-hint"></div>
+
+      <div class="row">
+        <input id="price" type="number" inputmode="decimal" step="0.01" placeholder="מחיר ליחידה (₪)" required>
+        <div class="ac-wrap">
+          <input id="location" placeholder="מיקום / חנות" required autocomplete="off">
+          <div id="locAcList" class="ac-list"></div>
+        </div>
+      </div>
+
+      <label id="promoToggle" class="promo-toggle">
+        <input id="promo" type="checkbox">
+        <span>🏷️ המחיר ליחידה הוא דרך מבצע / הנחה</span>
+      </label>
+
+      <div class="actions">
+        <button type="submit" id="submitBtn">שמור</button>
+        <button type="button" id="cancelBtn" class="cancel-edit">ביטול</button>
+      </div>
+    </form>
+    <datalist id="skuList"></datalist>
+    <datalist id="descList"></datalist>
+  </div>
+
+  <div class="card">
+    <div class="tools">
+      <span id="count">0 רשומות</span>
+      <div class="tool-btns">
+        <button id="importBtn" type="button" class="btn-small">ייבוא מ-TXT</button>
+        <button id="exportBtn" type="button" class="btn-small">ייצוא ל-TXT</button>
+      </div>
+      <input id="fileInput" type="file" accept=".txt,text/plain" hidden>
+      <input id="cameraFileInput" type="file" accept="image/*" capture="environment" hidden>
+    </div>
+    <div class="input-with-btn search-wrap">
+      <input id="search" placeholder="🔍 חיפוש לפי מק&quot;ט, תיאור, מיקום או 'מבצע'..." autocomplete="off">
+      <button type="button" id="scanSearchBtn" class="scan-btn" title="סרוק ברקוד לחיפוש">📷</button>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <!-- חלונית סריקת מצלמה חיה -->
+  <div id="scannerModal" class="scanner-modal">
+    <div class="scanner-box">
+      <video id="scanVideo" playsinline autoplay muted></video>
+      <div id="qrReader"></div>
+      <div id="scanGuide" class="scan-guide"></div>
+    </div>
+    <div id="scannerStatus" class="scanner-status">כוון את המצלמה לברקוד...</div>
+    <div class="scanner-controls">
+      <button type="button" id="photoFallbackBtn" class="btn-photo-fallback">צילום תמונה</button>
+      <button type="button" id="closeScanBtn" class="btn-close-scan">סגור</button>
+    </div>
+  </div>
+  <div id="hiddenQrDecode"></div>
+
+  <!-- חלונית היסטוריית מחירים וגרף לפי מיקום -->
+  <div id="historyModal" class="history-modal">
+    <div class="history-sheet">
+      <div class="history-header">
+        <div>
+          <h3 id="histTitle" class="history-title"></h3>
+          <div id="histSub" class="history-sub"></div>
+        </div>
+        <button type="button" id="closeHistoryBtn" class="close-sheet-btn" title="סגור">✕</button>
+      </div>
+
+      <div id="histStats" class="stats-grid"></div>
+      <div id="locFilters" class="loc-filters"></div>
+
+      <div class="chart-card">
+        <div id="chartTooltip" class="chart-tooltip">לחץ על נקודה בגרף לפרטים</div>
+        <div id="chartContainer"></div>
+        <div class="chart-legend">
+          <span>● מחיר רגיל</span>
+          <span>◆ מבצע / הנחה</span>
+        </div>
+      </div>
+
+      <div class="history-list-title">היסטוריית מחירים מלאה</div>
+      <div id="histList"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // הגדרה חד-פעמית: הדבק כאן את ה-Client ID שקיבלת מ-Google Cloud Console
+    // =========================================================================
+    const GOOGLE_CLIENT_ID = 'PASTE_YOUR_GOOGLE_CLIENT_ID_HERE';
+    const DRIVE_FILE_NAME = 'prices.txt';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+    const STORAGE_KEY = 'price_tracker_records';
+    const DIRTY_KEY = 'price_tracker_dirty';
+    const DRIVE_FILE_ID_KEY = 'price_tracker_drive_file_id';
+    const TOKEN_STORAGE_KEY = 'price_tracker_drive_token';
+
+    const CHART_COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626', '#0891b2', '#ca8a04', '#db2777'];
+
+    let records = [];
+    let editingIndex = null;
+    let autoFilledDesc = false;
+    let autoFilledSku = false;
+
+    // מצב Google Drive
+    let tokenClient = null;
+    let accessToken = null;
+    let tokenExpiresAt = 0;
+    let driveFileId = null;
+    let isSyncing = false;
+    let pendingUpload = false;
+
+    // מצב חלונית היסטוריה
+    let currentHistoryKey = null;
+    let activeLocFilter = 'ALL';
+
+    function parsePromoFlag(val) {
+      if (typeof val === 'boolean') return val;
+      const s = String(val || '').trim().toLowerCase();
+      return s === 'מבצע' || s === 'הנחה' || s === 'מבצע/הנחה' || s === 'promo' || s === '1' || s === 'true' || s === 'כן';
+    }
+
+    function normalizeRecord(r) {
+      if (!r || typeof r !== 'object') return null;
+      if ('sku' in r || 'desc' in r) {
+        return {
+          date: r.date || '',
+          sku: r.sku || '',
+          desc: r.desc || '',
+          price: r.price || '',
+          location: r.location || '',
+          promo: parsePromoFlag(r.promo)
+        };
+      }
+      const oldItem = String(r.item || '').trim();
+      const isCodeOnly = /^[0-9A-Za-z\-_]{4,}$/.test(oldItem) && /\d{4,}/.test(oldItem);
+      return {
+        date: r.date || '',
+        sku: isCodeOnly ? oldItem : '',
+        desc: isCodeOnly ? '' : oldItem,
+        price: r.price || '',
+        location: r.location || '',
+        promo: parsePromoFlag(r.promo)
+      };
+    }
+
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) records = JSON.parse(saved).map(normalizeRecord).filter(Boolean);
+      driveFileId = localStorage.getItem(DRIVE_FILE_ID_KEY) || null;
+      const savedTok = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      if (savedTok) {
+        const parsedTok = JSON.parse(savedTok);
+        if (parsedTok.token && Date.now() < parsedTok.expiresAt - 30000) {
+          accessToken = parsedTok.token;
+          tokenExpiresAt = parsedTok.expiresAt;
+        }
+      }
+    } catch (e) {}
+
+    const driveDot = document.getElementById('driveDot');
+    const driveText = document.getElementById('driveText');
+    const driveBtn = document.getElementById('driveBtn');
+    const formCard = document.getElementById('formCard');
+    const addForm = document.getElementById('addForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const listEl = document.getElementById('list');
+    const searchEl = document.getElementById('search');
+    const countEl = document.getElementById('count');
+    const skuEl = document.getElementById('sku');
+    const descEl = document.getElementById('desc');
+    const priceEl = document.getElementById('price');
+    const locationEl = document.getElementById('location');
+    const promoEl = document.getElementById('promo');
+    const promoToggle = document.getElementById('promoToggle');
+    const locAcList = document.getElementById('locAcList');
+    const matchHintEl = document.getElementById('matchHint');
+    const fileInput = document.getElementById('fileInput');
+    const cameraFileInput = document.getElementById('cameraFileInput');
+
+    const scannerModal = document.getElementById('scannerModal');
+    const scanVideo = document.getElementById('scanVideo');
+    const qrReaderEl = document.getElementById('qrReader');
+    const scanGuide = document.getElementById('scanGuide');
+    const scannerStatus = document.getElementById('scannerStatus');
+    let scanTarget = 'item';
+    let mediaStream = null;
+    let scanTimer = null;
+    let html5QrInstance = null;
+
+    const historyModal = document.getElementById('historyModal');
+    const histTitle = document.getElementById('histTitle');
+    const histSub = document.getElementById('histSub');
+    const histStats = document.getElementById('histStats');
+    const locFilters = document.getElementById('locFilters');
+    const chartTooltip = document.getElementById('chartTooltip');
+    const chartContainer = document.getElementById('chartContainer');
+    const histList = document.getElementById('histList');
+
+    const getToday = () => new Date().toLocaleDateString('he-IL');
+    const cleanField = (str) => String(str).trim().replace(/\|/g, '-');
+    const normKey = (str) => String(str || '').trim().toLowerCase();
+    const isDirty = () => { try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) { return false; } };
+    const setDirty = (val) => { try { localStorage.setItem(DIRTY_KEY, val ? '1' : '0'); } catch (e) {} };
+    const hasValidToken = () => Boolean(accessToken && Date.now() < tokenExpiresAt - 20000);
+
+    const escapeHtml = (str) => String(str).replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+
+    function syncPromoToggleStyle() {
+      promoToggle.classList.toggle('active', promoEl.checked);
+    }
+    promoEl.addEventListener('change', syncPromoToggleStyle);
+
+    // פענוח תאריך בפורמט he-IL (DD.MM.YYYY / DD/MM/YYYY) או ISO (YYYY-MM-DD) למיון כרונולוגי
+    function parseDateMs(dateStr, fallbackOrder = 0) {
+      const s = String(dateStr || '').trim();
+      const dmy = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+      if (dmy) {
+        let year = parseInt(dmy[3], 10);
+        if (year < 100) year += 2000;
+        const month = parseInt(dmy[2], 10) - 1;
+        const day = parseInt(dmy[1], 10);
+        return new Date(year, month, day).getTime();
+      }
+      const iso = s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+      if (iso) {
+        return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10)).getTime();
+      }
+      const parsed = Date.parse(s);
+      return isNaN(parsed) ? fallbackOrder : parsed;
+    }
+
+    function formatShortDate(dateStr) {
+      const s = String(dateStr || '').trim();
+      const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+      if (m) return `${m[1]}.${m[2]}`;
+      return s.slice(0, 6);
+    }
+
+    function formatPrice(num) {
+      const n = Number(num);
+      if (isNaN(n)) return String(num);
+      return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.00$/, '');
+    }
+
+    // זיהוי רשומות היסטוריות של אותו מוצר (לפי מק"ט אם קיים, אחרת לפי תיאור)
+    function getProductHistory(sku, desc) {
+      const sKey = normKey(sku);
+      const dKey = normKey(desc);
+      const matched = [];
+      records.forEach((r, idx) => {
+        const sameSku = sKey && normKey(r.sku) === sKey;
+        const sameDesc = !sKey && dKey && normKey(r.desc) === dKey;
+        const crossDesc = sKey && dKey && !normKey(r.sku) && normKey(r.desc) === dKey;
+        if (sameSku || sameDesc || crossDesc) {
+          const numPrice = parseFloat(String(r.price).replace(',', '.'));
+          if (!isNaN(numPrice)) {
+            matched.push({
+              ...r,
+              idx,
+              numPrice,
+              ts: parseDateMs(r.date, idx)
+            });
+          }
+        }
+      });
+      matched.sort((a, b) => a.ts - b.ts || a.idx - b.idx);
+      return matched;
+    }
+
+    function countProductHistory(r) {
+      return getProductHistory(r.sku, r.desc).length;
+    }
+
+    // פורמט TXT: תאריך | מק"ט | תיאור | מחיר | מיקום | מבצע (עמודה 6 אופציונלית)
+    function serializeRecords(list) {
+      return list.map(r => {
+        const base = `${r.date} | ${r.sku} | ${r.desc} | ${r.price} | ${r.location}`;
+        return r.promo ? `${base} | מבצע` : base;
+      }).join('\n');
+    }
+
+    function parseTxtContent(text) {
+      return String(text || '')
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(l => {
+          const parts = l.split('|').map(s => s.trim());
+          if (parts.length >= 5) {
+            return {
+              date: parts[0] || getToday(),
+              sku: parts[1] || '',
+              desc: parts[2] || '',
+              price: parts[3] || '',
+              location: parts[4] || '',
+              promo: parts.length >= 6 ? parsePromoFlag(parts[5]) : false
+            };
+          }
+          if (parts.length >= 3) {
+            return normalizeRecord({
+              date: parts[0] || getToday(),
+              item: parts[1] || '',
+              price: parts[2] || '',
+              location: parts[3] || '',
+              promo: false
+            });
+          }
+          return null;
+        })
+        .filter(Boolean);
+    }
+
+    function setDriveUI(state, text, btnLabel) {
+      driveDot.className = 'dot' + (state ? ' ' + state : '');
+      driveText.textContent = text;
+      if (btnLabel) driveBtn.textContent = btnLabel;
+      driveBtn.className = 'btn-drive' + (state === 'ok' ? ' connected' : state === 'warn' ? ' warn' : '');
+    }
+
+    function saveLocal(markDirty = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {}
+      if (markDirty) setDirty(true);
+    }
+
+    function persistAndSync() {
+      saveLocal(true);
+      if (hasValidToken()) {
+        uploadToDrive();
+      } else if (driveFileId) {
+        setDriveUI('warn', 'נשמר מקומית · לחץ לסנכרון ל-Drive', 'סנכרן Drive');
+      }
+    }
+
+    // =========================================================================
+    // היסטוריית מחירים וגרף SVG אינטראקטיבי לפי מיקום (עובד גם אופליין)
+    // =========================================================================
+    function openHistoryModal(sku, desc) {
+      currentHistoryKey = { sku: sku || '', desc: desc || '' };
+      activeLocFilter = 'ALL';
+      renderHistoryModal();
+      historyModal.classList.add('open');
+    }
+
+    function closeHistoryModal() {
+      historyModal.classList.remove('open');
+      currentHistoryKey = null;
+    }
+
+    document.getElementById('closeHistoryBtn').onclick = closeHistoryModal;
+    historyModal.addEventListener('click', (e) => {
+      if (e.target === historyModal) closeHistoryModal();
+    });
+
+    function renderHistoryModal() {
+      if (!currentHistoryKey) return;
+      const allPoints = getProductHistory(currentHistoryKey.sku, currentHistoryKey.desc);
+      if (!allPoints.length) {
+        closeHistoryModal();
+        return;
+      }
+
+      const displayTitle = [...allPoints].reverse().find(p => p.desc)?.desc || currentHistoryKey.desc || currentHistoryKey.sku;
+      const displaySku = [...allPoints].reverse().find(p => p.sku)?.sku || currentHistoryKey.sku;
+      histTitle.textContent = displayTitle;
+      histSub.textContent = displaySku ? `מק"ט: ${displaySku} · ${allPoints.length} מדידות` : `${allPoints.length} מדידות`;
+
+      const uniqueLocs = [...new Set(allPoints.map(p => p.location || 'ללא מיקום'))];
+      const locColor = {};
+      uniqueLocs.forEach((loc, i) => { locColor[loc] = CHART_COLORS[i % CHART_COLORS.length]; });
+
+      if (activeLocFilter !== 'ALL' && !uniqueLocs.includes(activeLocFilter)) {
+        activeLocFilter = 'ALL';
+      }
+
+      const visiblePoints = activeLocFilter === 'ALL'
+        ? allPoints
+        : allPoints.filter(p => (p.location || 'ללא מיקום') === activeLocFilter);
+
+      const cheapest = visiblePoints.reduce((min, p) => p.numPrice < min.numPrice ? p : min, visiblePoints[0]);
+      const latest = visiblePoints[visiblePoints.length - 1];
+      const avg = visiblePoints.reduce((sum, p) => sum + p.numPrice, 0) / visiblePoints.length;
+
+      histStats.innerHTML = `
+        <div class="stat-box best">
+          <div class="stat-label">הכי זול</div>
+          <div class="stat-val">${formatPrice(cheapest.numPrice)} ₪</div>
+          <div class="stat-sub">${cheapest.promo ? '🏷️ ' : ''}${escapeHtml(cheapest.location || '')}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">מחיר אחרון</div>
+          <div class="stat-val">${formatPrice(latest.numPrice)} ₪</div>
+          <div class="stat-sub">${latest.promo ? '🏷️ ' : ''}${escapeHtml(latest.date)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">ממוצע</div>
+          <div class="stat-val">${formatPrice(avg)} ₪</div>
+          <div class="stat-sub">${visiblePoints.length} רשומות</div>
+        </div>
+      `;
+
+      locFilters.innerHTML = '';
+      if (uniqueLocs.length > 1) {
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'loc-chip' + (activeLocFilter === 'ALL' ? ' active' : '');
+        allBtn.textContent = `כל המיקומים (${allPoints.length})`;
+        allBtn.onclick = () => { activeLocFilter = 'ALL'; renderHistoryModal(); };
+        locFilters.appendChild(allBtn);
+      }
+      uniqueLocs.forEach(loc => {
+        const cnt = allPoints.filter(p => (p.location || 'ללא מיקום') === loc).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'loc-chip' + (activeLocFilter === loc ? ' active' : '');
+        btn.innerHTML = `<span class="chip-dot" style="background:${locColor[loc]}"></span><span>${escapeHtml(loc)} (${cnt})</span>`;
+        btn.onclick = () => { activeLocFilter = loc; renderHistoryModal(); };
+        locFilters.appendChild(btn);
+      });
+
+      drawPriceChart(visiblePoints, locColor);
+
+      const prevByLoc = {};
+      const withDelta = visiblePoints.map(p => {
+        const loc = p.location || 'ללא מיקום';
+        const prev = prevByLoc[loc];
+        prevByLoc[loc] = p.numPrice;
+        return { ...p, delta: prev !== undefined ? (p.numPrice - prev) : null };
+      }).reverse();
+
+      histList.innerHTML = withDelta.map(p => {
+        const loc = p.location || 'ללא מיקום';
+        let deltaHtml = '';
+        if (p.delta !== null) {
+          if (Math.abs(p.delta) < 0.005) {
+            deltaHtml = `<span class="delta same">ללא שינוי</span>`;
+          } else if (p.delta > 0) {
+            deltaHtml = `<span class="delta up">+${formatPrice(p.delta)} ₪</span>`;
+          } else {
+            deltaHtml = `<span class="delta down">${formatPrice(p.delta)} ₪</span>`;
+          }
+        }
+        const promoTag = p.promo ? `<span class="promo-badge">🏷️ מבצע</span>` : '';
+        return `
+          <div class="hist-row">
+            <div>
+              <div class="hist-loc">
+                <span class="chip-dot" style="background:${locColor[loc]}"></span>
+                <span>${escapeHtml(loc)}</span>
+                ${promoTag}
+              </div>
+              <div class="hist-date">${escapeHtml(p.date)}</div>
+            </div>
+            <div class="hist-price-wrap">
+              ${deltaHtml}
+              <strong>${formatPrice(p.numPrice)} ₪</strong>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function drawPriceChart(points, locColor) {
+      const W = 500;
+      const H = 220;
+      const padL = 46;
+      const padR = 18;
+      const padT = 16;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const prices = points.map(p => p.numPrice);
+      let minP = Math.min(...prices);
+      let maxP = Math.max(...prices);
+      if (minP === maxP) {
+        const pad = Math.max(1, minP * 0.1);
+        minP = Math.max(0, minP - pad);
+        maxP = maxP + pad;
+      } else {
+        const range = maxP - minP;
+        minP = Math.max(0, minP - range * 0.12);
+        maxP = maxP + range * 0.12;
+      }
+
+      const times = points.map(p => p.ts);
+      const minT = Math.min(...times);
+      const maxT = Math.max(...times);
+      const sameTime = minT === maxT;
+
+      const getX = (p, i) => {
+        if (points.length === 1) return padL + plotW / 2;
+        if (sameTime) return padL + (i / (points.length - 1)) * plotW;
+        return padL + ((p.ts - minT) / (maxT - minT)) * plotW;
+      };
+      const getY = (price) => padT + plotH - ((price - minP) / (maxP - minP)) * plotH;
+
+      let gridSvg = '';
+      const ySteps = 4;
+      for (let i = 0; i <= ySteps; i++) {
+        const val = minP + (i / ySteps) * (maxP - minP);
+        const y = getY(val);
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
+        gridSvg += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${formatPrice(val)}</text>`;
+      }
+
+      let xLabelsSvg = '';
+      const labelIndices = points.length <= 4
+        ? points.map((_, i) => i)
+        : [0, Math.floor((points.length - 1) / 2), points.length - 1];
+      const usedX = [];
+      labelIndices.forEach(i => {
+        const x = getX(points[i], i);
+        if (usedX.some(ux => Math.abs(ux - x) < 42)) return;
+        usedX.push(x);
+        xLabelsSvg += `<text x="${x}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#64748b">${escapeHtml(formatShortDate(points[i].date))}</text>`;
+      });
+
+      const byLoc = new Map();
+      points.forEach((p, i) => {
+        const loc = p.location || 'ללא מיקום';
+        if (!byLoc.has(loc)) byLoc.set(loc, []);
+        byLoc.get(loc).push({ ...p, x: getX(p, i), y: getY(p.numPrice) });
+      });
+
+      let linesSvg = '';
+      let dotsSvg = '';
+      const dotMeta = [];
+
+      byLoc.forEach((series, loc) => {
+        const color = locColor[loc] || '#2563eb';
+        if (series.length > 1) {
+          const d = series.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+          linesSvg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+        series.forEach(pt => {
+          const id = dotMeta.length;
+          dotMeta.push({ loc, price: pt.numPrice, date: pt.date, color, promo: Boolean(pt.promo) });
+          const x = pt.x.toFixed(1);
+          const y = pt.y.toFixed(1);
+          // מחיר מבצע מוצג כמעוין עם מסגרת זהב, מחיר רגיל כעיגול
+          const marker = pt.promo
+            ? `<polygon points="${pt.x},${pt.y - 7.5} ${pt.x + 7.5},${pt.y} ${pt.x},${pt.y + 7.5} ${pt.x - 7.5},${pt.y}" fill="${color}" stroke="#f59e0b" stroke-width="2.2" />`
+            : `<circle cx="${x}" cy="${y}" r="5.5" fill="${color}" stroke="#fff" stroke-width="2" />`;
+          dotsSvg += `
+            <g class="chart-pt" data-pt="${id}" style="cursor:pointer;">
+              <circle cx="${x}" cy="${y}" r="12" fill="transparent" />
+              ${marker}
+            </g>
+          `;
+        });
+      });
+
+      chartContainer.innerHTML = `
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" dir="ltr">
+          ${gridSvg}
+          ${xLabelsSvg}
+          ${linesSvg}
+          ${dotsSvg}
+        </svg>
+      `;
+
+      const last = points[points.length - 1];
+      chartTooltip.textContent = `אחרון: ${formatPrice(last.numPrice)} ₪${last.promo ? ' (🏷️ מבצע)' : ''} · ${last.location || 'ללא מיקום'} (${last.date})`;
+
+      chartContainer.querySelectorAll('.chart-pt').forEach(el => {
+        el.addEventListener('click', () => {
+          const info = dotMeta[Number(el.dataset.pt)];
+          if (!info) return;
+          const promoTxt = info.promo ? ' · 🏷️ מבצע/הנחה' : '';
+          chartTooltip.innerHTML = `<span style="color:${info.color}">${info.promo ? '◆' : '●'}</span> ${formatPrice(info.price)} ₪${promoTxt} · ${escapeHtml(info.loc)} · ${escapeHtml(info.date)}`;
+        });
+      });
+    }
+
+    // =========================================================================
+    // Google Drive API (REST v3 + Google Identity Services)
+    // =========================================================================
+    async function driveFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      headers.set('Authorization', `Bearer ${accessToken}`);
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        accessToken = null;
+        tokenExpiresAt = 0;
+        try { sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
+        setDriveUI('warn', 'פג תוקף החיבור ל-Drive', 'חבר מחדש');
+        throw new Error('TOKEN_EXPIRED');
+      }
+      return res;
+    }
+
+    async function findDriveFile() {
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`);
+      if (!res.ok) throw new Error('SEARCH_FAILED');
+      const data = await res.json();
+      return (data.files && data.files.length > 0) ? data.files[0].id : null;
+    }
+
+    async function createDriveFile(content) {
+      const metadata = { name: DRIVE_FILE_NAME, mimeType: 'text/plain' };
+      const boundary = '-------pricesAppBoundary314159';
+      const body =
+        `--${boundary}\r\n` +
+        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+        `${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\n` +
+        `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
+        `${content}\r\n` +
+        `--${boundary}--`;
+
+      const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        method: 'POST',
+        headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` },
+        body
+      });
+      if (!res.ok) throw new Error('CREATE_FAILED');
+      const data = await res.json();
+      return data.id;
+    }
+
+    async function updateDriveFile(fileId, content) {
+      const res = await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
+        body: content
+      });
+      if (!res.ok) throw new Error('UPDATE_FAILED');
+    }
+
+    async function downloadDriveFile(fileId) {
+      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
+      if (!res.ok) throw new Error('DOWNLOAD_FAILED');
+      return await res.text();
+    }
+
+    function mergeUnique(driveList, localList) {
+      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? '1' : '0'}`;
+      const seen = new Set(driveList.map(keyOf));
+      const merged = [...driveList];
+      localList.forEach(r => {
+        const k = keyOf(r);
+        if (!seen.has(k)) {
+          seen.add(k);
+          merged.push(r);
+        }
+      });
+      return merged;
+    }
+
+    async function uploadToDrive() {
+      if (!hasValidToken()) return;
+      if (isSyncing) { pendingUpload = true; return; }
+      isSyncing = true;
+      setDriveUI('syncing', 'שומר ל-Google Drive...', 'מסנכרן...');
+
+      try {
+        const content = serializeRecords(records);
+        if (!driveFileId) {
+          driveFileId = await findDriveFile();
+        }
+        if (!driveFileId) {
+          driveFileId = await createDriveFile(content);
+        } else {
+          try {
+            await updateDriveFile(driveFileId, content);
+          } catch (e) {
+            if (e.message === 'TOKEN_EXPIRED') throw e;
+            driveFileId = await createDriveFile(content);
+          }
+        }
+        try { localStorage.setItem(DRIVE_FILE_ID_KEY, driveFileId); } catch (e) {}
+        setDirty(false);
+        const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        setDriveUI('ok', `מסונכרן ל-Drive (${timeStr})`, 'סנכרן עכשיו');
+      } catch (err) {
+        if (err.message !== 'TOKEN_EXPIRED') {
+          setDriveUI('warn', 'שגיאת סנכרון · נשמר מקומית', 'נסה שוב');
+        }
+      } finally {
+        isSyncing = false;
+        if (pendingUpload) {
+          pendingUpload = false;
+          uploadToDrive();
+        }
+      }
+    }
+
+    async function initialDriveSync() {
+      if (!hasValidToken()) return;
+      isSyncing = true;
+      setDriveUI('syncing', 'מתחבר ל-prices.txt ב-Drive...', 'מסנכרן...');
+
+      try {
+        const foundId = await findDriveFile();
+        if (foundId) {
+          driveFileId = foundId;
+          try { localStorage.setItem(DRIVE_FILE_ID_KEY, driveFileId); } catch (e) {}
+          const text = await downloadDriveFile(driveFileId);
+          const driveRecords = parseTxtContent(text);
+
+          if (isDirty() && records.length > 0) {
+            records = mergeUnique(driveRecords, records);
+            saveLocal(false);
+            await updateDriveFile(driveFileId, serializeRecords(records));
+          } else if (driveRecords.length > 0 || records.length === 0) {
+            records = driveRecords;
+            saveLocal(false);
+          } else {
+            await updateDriveFile(driveFileId, serializeRecords(records));
+            setDirty(false);
+          }
+        } else {
+          driveFileId = await createDriveFile(serializeRecords(records));
+          try { localStorage.setItem(DRIVE_FILE_ID_KEY, driveFileId); } catch (e) {}
+          setDirty(false);
+        }
+
+        updateAutocomplete();
+        render();
+        const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        setDriveUI('ok', `מסונכרן ל-Drive (${timeStr})`, 'סנכרן עכשיו');
+      } catch (err) {
+        if (err.message !== 'TOKEN_EXPIRED') {
+          setDriveUI('warn', 'לא ניתן לסנכרן כרגע', 'נסה שוב');
+        }
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function connectDrive() {
+      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('PASTE_YOUR_GOOGLE_CLIENT_ID')) {
+        alert('יש להגדיר קודם את ה-GOOGLE_CLIENT_ID בקוד (ב-index.html) מ-Google Cloud Console.');
+        return;
+      }
+      if (hasValidToken()) {
+        initialDriveSync();
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        alert('ספריית ההתחברות של גוגל עדיין נטענת (או שאין חיבור לאינטרנט). נסה שוב בעוד רגע.');
+        return;
+      }
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp.error || !resp.access_token) {
+              setDriveUI('warn', 'ההתחברות ל-Drive בוטלה', 'התחבר ל-Drive');
+              return;
+            }
+            accessToken = resp.access_token;
+            tokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
+            try {
+              sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
+                token: accessToken,
+                expiresAt: tokenExpiresAt
+              }));
+            } catch (e) {}
+            initialDriveSync();
+          }
+        });
+      }
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
+
+    driveBtn.onclick = connectDrive;
+
+    // =========================================================================
+    // הצלבה בין מק"ט לתיאור (כולל רפרנס היסטורי + חיווי מבצע + כפתור גרף)
+    // =========================================================================
+    function findBySku(sku) {
+      const k = normKey(sku);
+      if (!k) return null;
+      let latestMatch = null;
+      let bestDesc = '';
+      for (let i = records.length - 1; i >= 0; i--) {
+        const r = records[i];
+        if (normKey(r.sku) === k) {
+          if (!latestMatch) latestMatch = r;
+          if (!bestDesc && r.desc) bestDesc = r.desc;
+          if (latestMatch && bestDesc) break;
+        }
+      }
+      if (!latestMatch) return null;
+      return { ...latestMatch, desc: bestDesc || latestMatch.desc };
+    }
+
+    function findByDesc(desc) {
+      const k = normKey(desc);
+      if (!k) return null;
+      let latestMatch = null;
+      let bestSku = '';
+      for (let i = records.length - 1; i >= 0; i--) {
+        const r = records[i];
+        if (normKey(r.desc) === k) {
+          if (!latestMatch) latestMatch = r;
+          if (!bestSku && r.sku) bestSku = r.sku;
+          if (latestMatch && bestSku) break;
+        }
+      }
+      if (!latestMatch) return null;
+      return { ...latestMatch, sku: bestSku || latestMatch.sku };
+    }
+
+    function clearHint() {
+      matchHintEl.className = 'match-hint';
+      matchHintEl.innerHTML = '';
+    }
+
+    function showFoundHint(match) {
+      const hist = getProductHistory(match.sku, match.desc);
+      const cheapest = hist.length
+        ? hist.reduce((min, p) => p.numPrice < min.numPrice ? p : min, hist[0])
+        : null;
+      const lastPromoTxt = match.promo ? ' (🏷️ מבצע)' : '';
+      const cheapestTxt = (cheapest && hist.length > 1)
+        ? ` · הכי זול: ${formatPrice(cheapest.numPrice)} ₪${cheapest.promo ? ' 🏷️' : ''} (${escapeHtml(cheapest.location)})`
+        : '';
+
+      matchHintEl.className = 'match-hint found';
+      matchHintEl.innerHTML = `
+        <span>✓ אחרון: <strong>${escapeHtml(match.price)} ₪</strong>${lastPromoTxt} ב-${escapeHtml(match.location)} (${escapeHtml(match.date)})${cheapestTxt}</span>
+        <button type="button" class="hint-chart-btn">📈 גרף (${hist.length})</button>
+      `;
+      matchHintEl.querySelector('.hint-chart-btn').onclick = () => openHistoryModal(match.sku, match.desc);
+    }
+
+    function handleSkuCrossRef(fromScan = false) {
+      const val = skuEl.value.trim();
+      if (!val) {
+        if (autoFilledDesc) { descEl.value = ''; autoFilledDesc = false; }
+        clearHint();
+        return false;
+      }
+      const match = findBySku(val);
+      if (match) {
+        if (match.desc && (fromScan || !descEl.value.trim() || autoFilledDesc)) {
+          descEl.value = match.desc;
+          autoFilledDesc = true;
+        }
+        showFoundHint(match);
+        return true;
+      } else {
+        if (autoFilledDesc) { descEl.value = ''; autoFilledDesc = false; }
+        if (fromScan) {
+          matchHintEl.className = 'match-hint new-sku';
+          matchHintEl.textContent = 'ברקוד חדש — הזן תיאור מוצר לשמירה במערכת.';
+        } else {
+          clearHint();
+        }
+        return false;
+      }
+    }
+
+    function handleDescCrossRef() {
+      const val = descEl.value.trim();
+      autoFilledDesc = false;
+      if (!val) {
+        if (autoFilledSku) { skuEl.value = ''; autoFilledSku = false; }
+        clearHint();
+        return;
+      }
+      const match = findByDesc(val);
+      if (match) {
+        if (match.sku && (!skuEl.value.trim() || autoFilledSku)) {
+          skuEl.value = match.sku;
+          autoFilledSku = true;
+        }
+        showFoundHint(match);
+      } else {
+        if (autoFilledSku) { skuEl.value = ''; autoFilledSku = false; }
+        if (!skuEl.value.trim()) clearHint();
+      }
+    }
+
+    skuEl.addEventListener('input', () => { autoFilledSku = false; handleSkuCrossRef(false); });
+    descEl.addEventListener('input', handleDescCrossRef);
+
+    // =========================================================================
+    // השלמה אוטומטית למיקום (מותאמת למובייל)
+    // =========================================================================
+    function getRankedLocations() {
+      const stats = new Map();
+      records.forEach((r, idx) => {
+        const loc = (r.location || '').trim();
+        if (!loc) return;
+        const prev = stats.get(loc) || { count: 0, lastIdx: -1 };
+        stats.set(loc, { count: prev.count + 1, lastIdx: idx });
+      });
+      return [...stats.entries()]
+        .sort((a, b) => b[1].count - a[1].count || b[1].lastIdx - a[1].lastIdx)
+        .map(([name, info]) => ({ name, count: info.count }));
+    }
+
+    function renderLocationDropdown() {
+      const q = locationEl.value.trim().toLowerCase();
+      const all = getRankedLocations();
+      const matches = all.filter(l => !q || l.name.toLowerCase().includes(q));
+
+      if (!matches.length || (matches.length === 1 && matches[0].name.toLowerCase() === q)) {
+        locAcList.classList.remove('open');
+        return;
+      }
+
+      locAcList.innerHTML = matches.slice(0, 8).map(l => `
+        <div class="ac-item" data-val="${escapeHtml(l.name)}">
+          <span>${escapeHtml(l.name)}</span>
+          <span class="ac-count">${l.count}</span>
+        </div>
+      `).join('');
+      locAcList.classList.add('open');
+    }
+
+    locationEl.addEventListener('focus', renderLocationDropdown);
+    locationEl.addEventListener('input', renderLocationDropdown);
+    locationEl.addEventListener('blur', () => setTimeout(() => locAcList.classList.remove('open'), 150));
+    locAcList.addEventListener('pointerdown', (e) => {
+      const item = e.target.closest('.ac-item');
+      if (!item) return;
+      e.preventDefault();
+      locationEl.value = item.dataset.val;
+      locAcList.classList.remove('open');
+    });
+
+    function updateAutocomplete() {
+      const skus = [...new Set(records.map(r => r.sku).filter(Boolean))];
+      const descs = [...new Set(records.map(r => r.desc).filter(Boolean))];
+      document.getElementById('skuList').innerHTML = skus.map(v => `<option value="${escapeHtml(v)}">`).join('');
+      document.getElementById('descList').innerHTML = descs.map(v => `<option value="${escapeHtml(v)}">`).join('');
+    }
+
+    function exitEditMode() {
+      editingIndex = null;
+      autoFilledDesc = false;
+      autoFilledSku = false;
+      formCard.classList.remove('editing');
+      submitBtn.textContent = 'שמור';
+      submitBtn.classList.remove('save-edit');
+      cancelBtn.style.display = 'none';
+      clearHint();
+      addForm.reset();
+      syncPromoToggleStyle();
+    }
+
+    function startEdit(idx) {
+      const r = records[idx];
+      if (!r) return;
+      editingIndex = idx;
+      autoFilledDesc = false;
+      autoFilledSku = false;
+      skuEl.value = r.sku || '';
+      descEl.value = r.desc || '';
+      priceEl.value = r.price || '';
+      locationEl.value = r.location || '';
+      promoEl.checked = Boolean(r.promo);
+      syncPromoToggleStyle();
+      clearHint();
+      formCard.classList.add('editing');
+      submitBtn.textContent = 'עדכן רשומה';
+      submitBtn.classList.add('save-edit');
+      cancelBtn.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      descEl.focus();
+    }
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      countEl.textContent = `${records.length} רשומות`;
+      listEl.innerHTML = '';
+
+      const filtered = records
+        .map((r, idx) => ({ ...r, idx }))
+        .reverse()
+        .filter(r => {
+          if (!q) return true;
+          const promoKeywords = r.promo ? 'מבצע הנחה promo' : '';
+          return `${r.sku} ${r.desc} ${r.location} ${r.date} ${r.price} ${promoKeywords}`.toLowerCase().includes(q);
+        });
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">${records.length ? 'לא נמצאו תוצאות' : 'אין עדיין רשומות'}</div>`;
+        return;
+      }
+
+      filtered.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        const titleText = r.desc || r.sku || '(ללא תיאור)';
+        const histCount = countProductHistory(r);
+        const skuHtml = r.sku ? `<span class="sku-badge">מק"ט: ${escapeHtml(r.sku)}</span>` : '';
+        const promoHtml = r.promo ? `<span class="promo-badge">🏷️ מבצע/הנחה</span>` : '';
+        const histHtml = histCount > 1 ? `<span class="hist-badge">${histCount} מדידות</span>` : '';
+        const badgesHtml = (skuHtml || promoHtml || histHtml)
+          ? `<div class="badges">${promoHtml}${skuHtml}${histHtml}</div>`
+          : '';
+
+        div.innerHTML = `
+          <div class="item-info">
+            <div class="item-title">${escapeHtml(titleText)}</div>
+            ${badgesHtml}
+            <div class="meta">${escapeHtml(r.location)} · ${escapeHtml(r.date)}</div>
+          </div>
+          <div class="item-right">
+            <span class="price">${escapeHtml(r.price)} ₪</span>
+            <button type="button" class="icon-btn chart-btn" title="גרף והיסטוריית מחירים">📈</button>
+            <button type="button" class="icon-btn edit-btn" title="ערוך">✎</button>
+            <button type="button" class="icon-btn del-btn" title="מחק">✕</button>
+          </div>
+        `;
+        const openHist = () => openHistoryModal(r.sku, r.desc);
+        div.querySelector('.chart-btn').onclick = openHist;
+        const badgeEl = div.querySelector('.hist-badge');
+        if (badgeEl) badgeEl.onclick = openHist;
+        div.querySelector('.edit-btn').onclick = () => startEdit(r.idx);
+        div.querySelector('.del-btn').onclick = () => {
+          if (editingIndex === r.idx) exitEditMode();
+          else if (editingIndex !== null && r.idx < editingIndex) editingIndex--;
+          records.splice(r.idx, 1);
+          persistAndSync();
+          updateAutocomplete();
+          render();
+        };
+        listEl.appendChild(div);
+      });
+    }
+
+    // =========================================================================
+    // סריקת ברקוד (וידאו חי ב-HTTPS + גיבוי צילום תמונה)
+    // =========================================================================
+    function createNativeDetector() {
+      if (!('BarcodeDetector' in window)) return null;
+      try {
+        return new BarcodeDetector({
+          formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code']
+        });
+      } catch (e) {
+        try { return new BarcodeDetector(); } catch (_) { return null; }
+      }
+    }
+
+    function applyScannedCode(code) {
+      if (!code) return;
+      if (navigator.vibrate) navigator.vibrate(100);
+      stopScanner();
+
+      if (scanTarget === 'search') {
+        searchEl.value = code;
+        render();
+        searchEl.focus();
+      } else {
+        skuEl.value = code;
+        autoFilledSku = false;
+        const found = handleSkuCrossRef(true);
+        if (found && descEl.value.trim()) {
+          priceEl.focus();
+        } else {
+          descEl.focus();
+        }
+      }
+    }
+
+    async function stopScanner() {
+      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+      scanVideo.srcObject = null;
+
+      if (html5QrInstance) {
+        try { await html5QrInstance.stop(); } catch (e) {}
+        try { html5QrInstance.clear(); } catch (e) {}
+        html5QrInstance = null;
+      }
+      scannerModal.classList.remove('open');
+    }
+
+    function openPhotoCapture() {
+      stopScanner();
+      cameraFileInput.value = '';
+      cameraFileInput.click();
+    }
+
+    async function startScanner(target) {
+      scanTarget = target;
+
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        openPhotoCapture();
+        return;
+      }
+
+      const detector = createNativeDetector();
+      scannerModal.classList.add('open');
+      scannerStatus.textContent = 'מפעיל מצלמה...';
+
+      if (detector) {
+        scanVideo.style.display = 'block';
+        scanGuide.style.display = 'block';
+        qrReaderEl.style.display = 'none';
+
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          scanVideo.srcObject = mediaStream;
+          await scanVideo.play();
+          scannerStatus.textContent = 'כוון את המצלמה לברקוד...';
+
+          scanTimer = setInterval(async () => {
+            if (scanVideo.readyState < 2) return;
+            try {
+              const barcodes = await detector.detect(scanVideo);
+              if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                applyScannedCode(barcodes[0].rawValue);
+              }
+            } catch (e) {}
+          }, 220);
+          return;
+        } catch (err) {
+          openPhotoCapture();
+          return;
+        }
+      }
+
+      if (window.Html5Qrcode) {
+        scanVideo.style.display = 'none';
+        scanGuide.style.display = 'none';
+        qrReaderEl.style.display = 'block';
+        try {
+          html5QrInstance = new Html5Qrcode('qrReader');
+          await html5QrInstance.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 250, height: 140 } },
+            (decodedText) => applyScannedCode(decodedText),
+            () => {}
+          );
+          scannerStatus.textContent = 'כוון את המצלמה לברקוד...';
+          return;
+        } catch (err) {
+          openPhotoCapture();
+          return;
+        }
+      }
+
+      openPhotoCapture();
+    }
+
+    cameraFileInput.onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const detector = createNativeDetector();
+      if (detector) {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const barcodes = await detector.detect(bitmap);
+          bitmap.close();
+          if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+            applyScannedCode(barcodes[0].rawValue);
+            return;
+          }
+        } catch (err) {}
+      }
+
+      if (window.Html5Qrcode) {
+        try {
+          const qr = new Html5Qrcode('hiddenQrDecode');
+          const result = await qr.scanFile(file, false);
+          qr.clear();
+          if (result) {
+            applyScannedCode(result);
+            return;
+          }
+        } catch (err) {}
+      }
+
+      alert('לא זוהה ברקוד בתמונה. נסה לצלם שוב מקרוב ובפוקוס ברור.');
+    };
+
+    document.getElementById('scanItemBtn').onclick = () => startScanner('item');
+    document.getElementById('scanSearchBtn').onclick = () => startScanner('search');
+    document.getElementById('closeScanBtn').onclick = stopScanner;
+    document.getElementById('photoFallbackBtn').onclick = openPhotoCapture;
+
+    // =========================================================================
+    // טופס, ייצוא וייבוא ידני (תמיד מוסיף רשומה חדשה כדי לשמור היסטוריה)
+    // =========================================================================
+    addForm.onsubmit = (e) => {
+      e.preventDefault();
+      const sku = cleanField(skuEl.value);
+      const desc = cleanField(descEl.value);
+      const price = cleanField(priceEl.value);
+      const location = cleanField(locationEl.value);
+      const promo = promoEl.checked;
+
+      if (editingIndex !== null && records[editingIndex]) {
+        records[editingIndex] = {
+          date: records[editingIndex].date,
+          sku,
+          desc,
+          price,
+          location,
+          promo
+        };
+        exitEditMode();
+      } else {
+        records.push({ date: getToday(), sku, desc, price, location, promo });
+        addForm.reset();
+        syncPromoToggleStyle();
+        autoFilledDesc = false;
+        autoFilledSku = false;
+        clearHint();
+      }
+
+      persistAndSync();
+      updateAutocomplete();
+      render();
+      skuEl.focus();
+    };
+
+    cancelBtn.onclick = exitEditMode;
+
+    document.getElementById('exportBtn').onclick = () => {
+      if (!records.length) return;
+      const txt = serializeRecords(records);
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = DRIVE_FILE_NAME;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    document.getElementById('importBtn').onclick = () => {
+      fileInput.value = '';
+      fileInput.click();
+    };
+
+    fileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = parseTxtContent(reader.result);
+        if (!parsed.length) {
+          alert('לא נמצאו רשומות תקינות בקובץ.');
+          return;
+        }
+        if (records.length > 0) {
+          const append = confirm(`נמצאו ${parsed.length} רשומות בקובץ.\nלחץ "אישור" כדי להוסיף לרשומות הקיימות, או "ביטול" כדי להחליף את הרשימה הקיימת.`);
+          records = append ? records.concat(parsed) : parsed;
+        } else {
+          records = parsed;
+        }
+        exitEditMode();
+        persistAndSync();
+        updateAutocomplete();
+        render();
+      };
+      reader.readAsText(file, 'utf-8');
+    };
+
+    searchEl.oninput = render;
+    updateAutocomplete();
+    render();
+
+    if (hasValidToken()) {
+      initialDriveSync();
+    } else if (driveFileId) {
+      setDriveUI('warn', isDirty() ? 'יש שינויים מקומיים שלא סונכרנו' : 'לחץ לסנכרון עם Drive', 'סנכרן Drive');
+    }
+  </script>
+</body>
+</html>

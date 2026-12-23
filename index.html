@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#2563eb">
   <meta name="mobile-web-app-capable" content="yes">
   <title>מעקב מחירים</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50' y='67' font-size='54' text-anchor='middle' fill='white'>₪</text></svg>">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
@@ -1603,6 +1606,11 @@
       initialSheetSync();
     } else if (spreadsheetId) {
       setDriveUI('warn', isDirty() ? 'יש שינויים מקומיים שלא סונכרנו' : 'לחץ לסנכרון עם Sheets', 'סנכרן Sheets');
+    }
+
+    // רישום Service Worker כדי שהאפליקציה תיפתח במצב עצמאי (ללא שורת כתובת)
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   </script>
 </body>

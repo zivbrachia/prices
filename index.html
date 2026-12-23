@@ -150,6 +150,8 @@
     .ac-item:last-child { border-bottom: none; }
     .ac-item:active, .ac-item:hover { background: #eff6ff; color: #1d4ed8; }
     .ac-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ac-sub { font-size: 12px; color: #64748b; font-family: ui-monospace, monospace; margin-top: 2px; direction: ltr; text-align: right; }
+    .ac-sub mark { background: #dbeafe; color: #1d4ed8; border-radius: 3px; padding: 0 2px; font-weight: 700; }
     .ac-count { font-size: 12px; color: #64748b; flex-shrink: 0; }
 
     .tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap; }
@@ -182,7 +184,9 @@
     }
     .meta { font-size: 13px; color: #64748b; margin-top: 3px; }
     .item-right { display: flex; align-items: center; gap: 1px; flex-shrink: 0; }
-    .price { font-size: 17px; font-weight: 700; white-space: nowrap; margin-left: 4px; }
+    .price-col { display: flex; flex-direction: column; align-items: flex-end; margin-left: 4px; }
+    .price { font-size: 17px; font-weight: 700; white-space: nowrap; }
+    .unit-price { font-size: 11px; font-weight: 600; color: #0f766e; white-space: nowrap; margin-top: 1px; }
     .icon-btn { width: auto; padding: 6px 7px; background: none; font-size: 16px; border-radius: 6px; }
     .chart-btn { color: #0f766e; }
     .edit-btn { color: #2563eb; }
@@ -208,6 +212,13 @@
       pointer-events: none;
     }
     .scanner-status { color: #e2e8f0; margin: 12px 0; font-size: 14px; text-align: center; }
+    .camera-select-wrap { width: 100%; max-width: 420px; margin-bottom: 8px; display: none; }
+    .camera-select-wrap.visible { display: flex; gap: 6px; }
+    .camera-select {
+      flex: 1; min-width: 0; font-size: 14px; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid #475569; background: #1e293b; color: #f8fafc;
+    }
+    .btn-switch-cam { width: auto; padding: 10px 14px; background: #0284c7; font-size: 14px; flex-shrink: 0; }
     .scanner-controls { display: flex; gap: 8px; width: 100%; max-width: 420px; }
     .scanner-controls button { flex: 1; }
     .btn-photo-fallback { background: #334155; }
@@ -321,8 +332,9 @@
       </button>
 
       <div class="ac-wrap">
-        <input id="sku" class="has-clear" list="skuList" placeholder="מק&quot;ט / ברקוד (אופציונלי)" autocomplete="off">
+        <input id="sku" class="has-clear" type="text" inputmode="numeric" placeholder="מק&quot;ט / ברקוד (או 4 ספרות אחרונות)" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false">
         <button type="button" id="clearSkuBtn" class="clear-input-btn" title="נקה מק&quot;ט">✕</button>
+        <div id="skuAcList" class="ac-list"></div>
       </div>
 
       <div class="ac-wrap">
@@ -345,6 +357,11 @@
         </div>
       </div>
 
+      <div class="ac-wrap">
+        <input id="weight" class="has-clear" type="number" inputmode="decimal" step="any" placeholder="משקל / נפח בגרם או מ&quot;ל (אופציונלי, לחישוב ל-100)">
+        <button type="button" id="clearWeightBtn" class="clear-input-btn" title="נקה משקל">✕</button>
+      </div>
+
       <label id="promoToggle" class="promo-toggle">
         <input id="promo" type="checkbox">
         <span>🏷️ המחיר ליחידה הוא דרך מבצע / הנחה</span>
@@ -355,7 +372,6 @@
         <button type="button" id="cancelBtn" class="cancel-edit">ביטול</button>
       </div>
     </form>
-    <datalist id="skuList"></datalist>
   </div>
 
   <div class="card view-panel" id="itemsCard">
@@ -391,6 +407,10 @@
       <div id="scanGuide" class="scan-guide"></div>
     </div>
     <div id="scannerStatus" class="scanner-status">כוון את המצלמה לברקוד...</div>
+    <div id="cameraSelectWrap" class="camera-select-wrap">
+      <select id="cameraSelect" class="camera-select" aria-label="בחר מצלמה"></select>
+      <button type="button" id="switchCamBtn" class="btn-switch-cam" title="החלף מצלמה">🔄 החלף</button>
+    </div>
     <div class="scanner-controls">
       <button type="button" id="photoFallbackBtn" class="btn-photo-fallback">צילום תמונה</button>
       <button type="button" id="closeScanBtn" class="btn-close-scan">סגור</button>
@@ -433,7 +453,7 @@
     const GOOGLE_CLIENT_ID = '807211589239-aan7i3nij5ro5ocgv6q49s6qflcbmfbb.apps.googleusercontent.com';
     const SPREADSHEET_NAME = 'מעקב מחירים';
     const SHEET_TAB_NAME = 'מחירים';
-    const SHEET_HEADERS = ['תאריך', 'מק"ט', 'תיאור', 'מחיר', 'מיקום', 'מבצע'];
+    const SHEET_HEADERS = ['תאריך', 'מק"ט', 'תיאור', 'מחיר', 'מיקום', 'מבצע', 'משקל/נפח'];
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
     const STORAGE_KEY = 'price_tracker_records';
@@ -441,6 +461,7 @@
     const SHEET_ID_KEY = 'price_tracker_sheet_id';
     const TOKEN_STORAGE_KEY = 'price_tracker_drive_token';
     const LAST_LOC_KEY = 'price_tracker_last_location';
+    const CAMERA_ID_KEY = 'price_tracker_camera_id';
 
     const CHART_COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626', '#0891b2', '#ca8a04', '#db2777'];
 
@@ -451,6 +472,7 @@
     let toastTimer = null;
     let autoFilledDesc = false;
     let autoFilledSku = false;
+    let autoFilledWeight = false;
 
     // מצב Google Sheets
     let tokenClient = null;
@@ -479,7 +501,8 @@
           desc: String(r.desc || ''),
           price: String(r.price ?? ''),
           location: String(r.location || ''),
-          promo: parsePromoFlag(r.promo)
+          promo: parsePromoFlag(r.promo),
+          weight: String(r.weight ?? '').trim()
         };
       }
       const oldItem = String(r.item || '').trim();
@@ -490,7 +513,8 @@
         desc: isCodeOnly ? '' : oldItem,
         price: String(r.price ?? ''),
         location: String(r.location || ''),
-        promo: parsePromoFlag(r.promo)
+        promo: parsePromoFlag(r.promo),
+        weight: String(r.weight ?? '').trim()
       };
     }
 
@@ -527,6 +551,7 @@
     const countEl = document.getElementById('count');
     const skuEl = document.getElementById('sku');
     const clearSkuBtn = document.getElementById('clearSkuBtn');
+    const skuAcList = document.getElementById('skuAcList');
     const descEl = document.getElementById('desc');
     const clearDescBtn = document.getElementById('clearDescBtn');
     const descAcList = document.getElementById('descAcList');
@@ -535,6 +560,8 @@
     const locationEl = document.getElementById('location');
     const clearLocBtn = document.getElementById('clearLocBtn');
     const locAcList = document.getElementById('locAcList');
+    const weightEl = document.getElementById('weight');
+    const clearWeightBtn = document.getElementById('clearWeightBtn');
     const promoEl = document.getElementById('promo');
     const promoToggle = document.getElementById('promoToggle');
     const matchHintEl = document.getElementById('matchHint');
@@ -546,10 +573,16 @@
     const qrReaderEl = document.getElementById('qrReader');
     const scanGuide = document.getElementById('scanGuide');
     const scannerStatus = document.getElementById('scannerStatus');
+    const cameraSelectWrap = document.getElementById('cameraSelectWrap');
+    const cameraSelect = document.getElementById('cameraSelect');
+    const switchCamBtn = document.getElementById('switchCamBtn');
     let scanTarget = 'item';
     let mediaStream = null;
     let scanTimer = null;
     let html5QrInstance = null;
+    let availableCameras = [];
+    let currentCameraId = null;
+    try { currentCameraId = localStorage.getItem(CAMERA_ID_KEY) || null; } catch (e) {}
 
     const historyModal = document.getElementById('historyModal');
     const histTitle = document.getElementById('histTitle');
@@ -607,6 +640,7 @@
       tabItems.setAttribute('aria-selected', String(!isAdd));
       formCard.classList.toggle('active', isAdd);
       itemsCard.classList.toggle('active', !isAdd);
+      skuAcList.classList.remove('open');
       descAcList.classList.remove('open');
       locAcList.classList.remove('open');
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -620,6 +654,7 @@
       clearDescBtn.classList.toggle('visible', descEl.value.length > 0);
       clearPriceBtn.classList.toggle('visible', priceEl.value.length > 0);
       clearLocBtn.classList.toggle('visible', locationEl.value.length > 0);
+      clearWeightBtn.classList.toggle('visible', weightEl.value.length > 0);
       clearSearchBtn.classList.toggle('visible', searchEl.value.length > 0);
     }
 
@@ -634,6 +669,7 @@
       e.preventDefault();
       skuEl.value = '';
       autoFilledSku = false;
+      skuAcList.classList.remove('open');
       handleSkuCrossRef(false);
       syncClearBtns();
       skuEl.focus();
@@ -665,6 +701,14 @@
     });
 
     priceEl.addEventListener('input', syncClearBtns);
+    weightEl.addEventListener('input', () => { autoFilledWeight = false; syncClearBtns(); });
+    clearWeightBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      weightEl.value = '';
+      autoFilledWeight = false;
+      syncClearBtns();
+      weightEl.focus();
+    });
 
     clearSearchBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -719,6 +763,18 @@
       return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.00$/, '');
     }
 
+    function calcPer100(priceVal, weightVal) {
+      const p = parseFloat(String(priceVal ?? '').replace(',', '.'));
+      const w = parseFloat(String(weightVal ?? '').replace(',', '.'));
+      if (isNaN(p) || isNaN(w) || w <= 0) return null;
+      return (p / w) * 100;
+    }
+
+    function formatPer100(priceVal, weightVal) {
+      const per100 = calcPer100(priceVal, weightVal);
+      return per100 === null ? '' : `${formatPrice(per100)} ₪ ל-100`;
+    }
+
     // איחוד מוצרים: לפי מק"ט, ואם אין מק"ט אז לפי תיאור (כולל שיוך רשומות ישנות ללא מק"ט אם תואמות בתיאור)
     function buildDescToSkuMap() {
       const map = new Map();
@@ -762,13 +818,15 @@
     function recordsToSheetValues(list) {
       const rows = list.map(r => {
         const num = parseFloat(String(r.price).replace(',', '.'));
+        const wNum = parseFloat(String(r.weight || '').replace(',', '.'));
         return [
           r.date || '',
           r.sku || '',
           r.desc || '',
           isNaN(num) ? (r.price || '') : num,
           r.location || '',
-          r.promo ? 'מבצע' : ''
+          r.promo ? 'מבצע' : '',
+          (!isNaN(wNum) && wNum > 0) ? wNum : (r.weight || '')
         ];
       });
       return [SHEET_HEADERS, ...rows];
@@ -787,7 +845,8 @@
           desc: String(row[2] ?? '').trim(),
           price: String(row[3] ?? '').trim(),
           location: String(row[4] ?? '').trim(),
-          promo: parsePromoFlag(row[5])
+          promo: parsePromoFlag(row[5]),
+          weight: String(row[6] ?? '').trim()
         });
       });
       return out;
@@ -801,7 +860,7 @@
     function serializeCsv(list) {
       const lines = [SHEET_HEADERS.map(csvEscape).join(',')];
       list.forEach(r => {
-        lines.push([r.date, r.sku, r.desc, r.price, r.location, r.promo ? 'מבצע' : ''].map(csvEscape).join(','));
+        lines.push([r.date, r.sku, r.desc, r.price, r.location, r.promo ? 'מבצע' : '', r.weight || ''].map(csvEscape).join(','));
       });
       return '\uFEFF' + lines.join('\n');
     }
@@ -842,7 +901,8 @@
             desc: parts[2] || '',
             price: parts[3] || '',
             location: parts[4] || '',
-            promo: parts.length >= 6 ? parsePromoFlag(parts[5]) : false
+            promo: parts.length >= 6 ? parsePromoFlag(parts[5]) : false,
+            weight: parts.length >= 7 ? (parts[6] || '') : ''
           });
         } else if (parts.length >= 3) {
           out.push(normalizeRecord({
@@ -935,7 +995,7 @@
     }
 
     async function readSpreadsheet(id) {
-      const res = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A:F`);
+      const res = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A:G`);
       if (!res.ok) {
         const errText = await res.text();
         if (errText.includes('has not been used') || errText.includes('disabled')) {
@@ -949,7 +1009,7 @@
 
     async function writeSpreadsheet(id, list) {
       const clearRes = await googleFetch(
-        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A:F:clear`,
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A:G:clear`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
       );
       if (!clearRes.ok) throw new Error('SHEET_CLEAR_FAILED');
@@ -967,7 +1027,7 @@
     }
 
     function mergeUnique(remoteList, localList) {
-      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? '1' : '0'}`;
+      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? '1' : '0'}|${r.weight || ''}`;
       const seen = new Set(remoteList.map(keyOf));
       const merged = [...remoteList];
       localList.forEach(r => {
@@ -1215,7 +1275,10 @@
           </div>
           <div class="hist-price-wrap">
             ${deltaHtml}
-            <strong>${formatPrice(p.numPrice)} ₪</strong>
+            <div style="text-align:left;">
+              <strong>${formatPrice(p.numPrice)} ₪</strong>
+              ${formatPer100(p.numPrice, p.weight) ? `<div class="unit-price">${formatPer100(p.numPrice, p.weight)}</div>` : ''}
+            </div>
             <button type="button" class="hist-act-btn edit-btn" title="ערוך מדידה">✎</button>
             <button type="button" class="hist-act-btn del-btn" title="מחק מדידה">✕</button>
           </div>
@@ -1336,31 +1399,33 @@
     function findBySku(sku) {
       const k = normKey(sku);
       if (!k) return null;
-      let latestMatch = null, bestDesc = '';
+      let latestMatch = null, bestDesc = '', bestWeight = '';
       for (let i = records.length - 1; i >= 0; i--) {
         const r = records[i];
         if (normKey(r.sku) === k) {
           if (!latestMatch) latestMatch = r;
           if (!bestDesc && r.desc) bestDesc = r.desc;
-          if (latestMatch && bestDesc) break;
+          if (!bestWeight && r.weight) bestWeight = r.weight;
+          if (latestMatch && bestDesc && bestWeight) break;
         }
       }
-      return latestMatch ? { ...latestMatch, desc: bestDesc || latestMatch.desc } : null;
+      return latestMatch ? { ...latestMatch, desc: bestDesc || latestMatch.desc, weight: bestWeight || latestMatch.weight || '' } : null;
     }
 
     function findByDesc(desc) {
       const k = normKey(desc);
       if (!k) return null;
-      let latestMatch = null, bestSku = '';
+      let latestMatch = null, bestSku = '', bestWeight = '';
       for (let i = records.length - 1; i >= 0; i--) {
         const r = records[i];
         if (normKey(r.desc) === k) {
           if (!latestMatch) latestMatch = r;
           if (!bestSku && r.sku) bestSku = r.sku;
-          if (latestMatch && bestSku) break;
+          if (!bestWeight && r.weight) bestWeight = r.weight;
+          if (latestMatch && bestSku && bestWeight) break;
         }
       }
-      return latestMatch ? { ...latestMatch, sku: bestSku || latestMatch.sku } : null;
+      return latestMatch ? { ...latestMatch, sku: bestSku || latestMatch.sku, weight: bestWeight || latestMatch.weight || '' } : null;
     }
 
     function clearHint() {
@@ -1390,6 +1455,7 @@
       const val = skuEl.value.trim();
       if (!val) {
         if (autoFilledDesc) { descEl.value = ''; autoFilledDesc = false; }
+        if (autoFilledWeight) { weightEl.value = ''; autoFilledWeight = false; }
         clearHint();
         return false;
       }
@@ -1399,10 +1465,15 @@
           descEl.value = match.desc;
           autoFilledDesc = true;
         }
+        if (match.weight && (fromScan || !weightEl.value.trim() || autoFilledWeight)) {
+          weightEl.value = match.weight;
+          autoFilledWeight = true;
+        }
         showFoundHint(match);
         return true;
       } else {
         if (autoFilledDesc) { descEl.value = ''; autoFilledDesc = false; }
+        if (autoFilledWeight) { weightEl.value = ''; autoFilledWeight = false; }
         if (fromScan) {
           matchHintEl.className = 'match-hint new-sku';
           matchHintEl.textContent = 'ברקוד חדש — הזן תיאור מוצר לשמירה במערכת.';
@@ -1418,6 +1489,7 @@
       autoFilledDesc = false;
       if (!val) {
         if (autoFilledSku) { skuEl.value = ''; autoFilledSku = false; }
+        if (autoFilledWeight) { weightEl.value = ''; autoFilledWeight = false; }
         clearHint();
         return;
       }
@@ -1427,14 +1499,127 @@
           skuEl.value = match.sku;
           autoFilledSku = true;
         }
+        if (match.weight && (!weightEl.value.trim() || autoFilledWeight)) {
+          weightEl.value = match.weight;
+          autoFilledWeight = true;
+        }
         showFoundHint(match);
       } else {
         if (autoFilledSku) { skuEl.value = ''; autoFilledSku = false; }
+        if (autoFilledWeight) { weightEl.value = ''; autoFilledWeight = false; }
         if (!skuEl.value.trim()) clearHint();
       }
     }
 
-    skuEl.addEventListener('input', () => { autoFilledSku = false; handleSkuCrossRef(false); syncClearBtns(); });
+    // =========================================================================
+    // איתור מק"ט לפי 4 ספרות אחרונות (או חלק ממק"ט) ללא שורת הצעות של המקלדת
+    // =========================================================================
+    function getRankedSkus() {
+      const map = new Map();
+      records.forEach((r, idx) => {
+        const s = (r.sku || '').trim();
+        if (!s) return;
+        const key = s.toLowerCase();
+        const prev = map.get(key);
+        map.set(key, {
+          sku: s,
+          desc: r.desc || (prev ? prev.desc : ''),
+          lastPrice: r.price,
+          location: r.location,
+          date: r.date,
+          count: (prev ? prev.count : 0) + 1,
+          lastIdx: idx
+        });
+      });
+      return [...map.values()].sort((a, b) => b.lastIdx - a.lastIdx);
+    }
+
+    function highlightSkuSuffix(sku, q) {
+      const lower = sku.toLowerCase();
+      if (q && lower.endsWith(q)) {
+        const head = sku.slice(0, sku.length - q.length);
+        const tail = sku.slice(sku.length - q.length);
+        return `${escapeHtml(head)}<mark>${escapeHtml(tail)}</mark>`;
+      }
+      const pos = q ? lower.indexOf(q) : -1;
+      if (pos !== -1) {
+        return `${escapeHtml(sku.slice(0, pos))}<mark>${escapeHtml(sku.slice(pos, pos + q.length))}</mark>${escapeHtml(sku.slice(pos + q.length))}`;
+      }
+      return escapeHtml(sku);
+    }
+
+    function renderSkuDropdown() {
+      const q = skuEl.value.trim().toLowerCase();
+      if (!q) {
+        skuAcList.classList.remove('open');
+        return;
+      }
+      const all = getRankedSkus();
+      // עדיפות עליונה להתאמה לפי ספרות אחרונות (endsWith), למשל 4 ספרות אחרונות
+      const suffixMatches = all.filter(item => item.sku.toLowerCase().endsWith(q));
+      const otherMatches = q.length >= 2
+        ? all.filter(item => !item.sku.toLowerCase().endsWith(q) && item.sku.toLowerCase().includes(q))
+        : [];
+      const matches = [...suffixMatches, ...otherMatches];
+
+      if (!matches.length || (matches.length === 1 && matches[0].sku.toLowerCase() === q)) {
+        skuAcList.classList.remove('open');
+        return;
+      }
+
+      skuAcList.innerHTML = matches.slice(0, 8).map(item => `
+        <div class="ac-item" data-val="${escapeHtml(item.sku)}">
+          <div style="min-width:0; flex:1;">
+            <div class="ac-main">${escapeHtml(item.desc || '(ללא תיאור)')}</div>
+            <div class="ac-sub">${highlightSkuSuffix(item.sku, q)}</div>
+          </div>
+          <span class="ac-count">${item.lastPrice ? `${escapeHtml(item.lastPrice)} ₪` : ''}</span>
+        </div>
+      `).join('');
+      skuAcList.classList.add('open');
+    }
+
+    skuEl.addEventListener('input', () => {
+      autoFilledSku = false;
+      const exactFound = handleSkuCrossRef(false);
+      // אם הוקלדו 4 ספרות אחרונות בדיוק ויש מוצר יחיד שנגמר בהן — מציגים גם הצעה מהירה בבאנר
+      const val = skuEl.value.trim();
+      if (!exactFound && val.length >= 4) {
+        const suffixMatches = getRankedSkus().filter(item => item.sku.toLowerCase().endsWith(val.toLowerCase()));
+        if (suffixMatches.length === 1) {
+          const only = suffixMatches[0];
+          matchHintEl.className = 'match-hint new-sku';
+          matchHintEl.innerHTML = `
+            <span>🔎 נמצא לפי סיומת: <strong>${escapeHtml(only.desc || only.sku)}</strong> (${escapeHtml(only.sku)})</span>
+            <button type="button" class="hint-chart-btn" style="background:#2563eb;">בחר</button>
+          `;
+          matchHintEl.querySelector('.hint-chart-btn').onclick = () => {
+            skuEl.value = only.sku;
+            skuAcList.classList.remove('open');
+            handleSkuCrossRef(true);
+            syncClearBtns();
+            priceEl.focus();
+          };
+        }
+      }
+      syncClearBtns();
+      renderSkuDropdown();
+    });
+
+    skuEl.addEventListener('focus', () => {
+      if (skuEl.value.trim()) renderSkuDropdown();
+    });
+    skuEl.addEventListener('blur', () => setTimeout(() => skuAcList.classList.remove('open'), 150));
+    skuAcList.addEventListener('pointerdown', (e) => {
+      const item = e.target.closest('.ac-item');
+      if (!item) return;
+      e.preventDefault();
+      skuEl.value = item.dataset.val;
+      skuAcList.classList.remove('open');
+      handleSkuCrossRef(true);
+      syncClearBtns();
+      priceEl.focus();
+    });
 
     // =========================================================================
     // השלמה אוטומטית חיה לתיאור מוצר (מסננת עם כל הקלדה)
@@ -1555,10 +1740,7 @@
       locAcList.classList.remove('open');
     });
 
-    function updateAutocomplete() {
-      const skus = [...new Set(records.map(r => r.sku).filter(Boolean))];
-      document.getElementById('skuList').innerHTML = skus.map(v => `<option value="${escapeHtml(v)}">`).join('');
-    }
+    function updateAutocomplete() {}
 
     function exitEditMode(returnToPrev = false) {
       const targetTab = returnToPrev ? returnTabAfterEdit : null;
@@ -1566,6 +1748,7 @@
       returnTabAfterEdit = null;
       autoFilledDesc = false;
       autoFilledSku = false;
+      autoFilledWeight = false;
       formCard.classList.remove('editing');
       submitBtn.textContent = 'שמור';
       submitBtn.classList.remove('save-edit');
@@ -1584,10 +1767,12 @@
       editingIndex = idx;
       autoFilledDesc = false;
       autoFilledSku = false;
+      autoFilledWeight = false;
       skuEl.value = r.sku || '';
       descEl.value = r.desc || '';
       priceEl.value = r.price || '';
       locationEl.value = r.location || '';
+      weightEl.value = r.weight || '';
       syncClearBtns();
       promoEl.checked = Boolean(r.promo);
       syncPromoToggleStyle();
@@ -1648,12 +1833,14 @@
         const latestRec = entries[entries.length - 1];
         const groupDesc = [...entries].reverse().find(e => e.desc)?.desc || displayRec.desc || '';
         const groupSku = [...entries].reverse().find(e => e.sku)?.sku || displayRec.sku || '';
+        const groupWeight = displayRec.weight || [...entries].reverse().find(e => e.weight)?.weight || '';
 
         groupedItems.push({
           displayRec,
           latestRec,
           groupDesc,
           groupSku,
+          groupWeight,
           count: entries.length
         });
       });
@@ -1677,15 +1864,20 @@
         const badgesHtml = (skuHtml || promoHtml || histHtml)
           ? `<div class="badges">${promoHtml}${skuHtml}${histHtml}</div>`
           : '';
+        const per100Txt = formatPer100(r.price, g.groupWeight);
+        const weightMeta = g.groupWeight ? ` · ${escapeHtml(g.groupWeight)} ג'/מ"ל` : '';
 
         div.innerHTML = `
           <div class="item-info">
             <div class="item-title">${escapeHtml(titleText)}</div>
             ${badgesHtml}
-            <div class="meta">${escapeHtml(r.location)} · ${escapeHtml(r.date)}</div>
+            <div class="meta">${escapeHtml(r.location)} · ${escapeHtml(r.date)}${weightMeta}</div>
           </div>
           <div class="item-right">
-            <span class="price">${escapeHtml(r.price)} ₪</span>
+            <div class="price-col">
+              <span class="price">${escapeHtml(r.price)} ₪</span>
+              ${per100Txt ? `<span class="unit-price">${per100Txt}</span>` : ''}
+            </div>
             <button type="button" class="icon-btn chart-btn" title="גרף והיסטוריית מחירים">📈</button>
             <button type="button" class="icon-btn edit-btn" title="ערוך מדידה אחרונה">✎</button>
             <button type="button" class="icon-btn del-btn" title="מחק מדידה אחרונה">✕</button>
@@ -1742,7 +1934,7 @@
       }
     }
 
-    async function stopScanner() {
+    async function stopCameraTracks() {
       if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
       if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
       scanVideo.srcObject = null;
@@ -1752,6 +1944,10 @@
         try { html5QrInstance.clear(); } catch (e) {}
         html5QrInstance = null;
       }
+    }
+
+    async function stopScanner() {
+      await stopCameraTracks();
       scannerModal.classList.remove('open');
     }
 
@@ -1761,7 +1957,35 @@
       cameraFileInput.click();
     }
 
-    async function startScanner(target) {
+    async function refreshCameraList(activeDeviceId = null) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        availableCameras = devices.filter(d => d.kind === 'videoinput');
+        if (availableCameras.length <= 1) {
+          cameraSelectWrap.classList.remove('visible');
+          return;
+        }
+        cameraSelect.innerHTML = availableCameras.map((cam, i) => {
+          const raw = cam.label || `מצלמה ${i + 1}`;
+          const isBack = /back|rear|environment/i.test(raw);
+          const isFront = /front|user|selfie/i.test(raw);
+          const prefix = isBack ? '📷 אחורית' : isFront ? '🤳 קדמית' : '📷 מצלמה';
+          const shortLabel = cam.label ? `${prefix} · ${cam.label}` : `מצלמה ${i + 1}`;
+          return `<option value="${escapeHtml(cam.deviceId)}">${escapeHtml(shortLabel)}</option>`;
+        }).join('');
+
+        if (activeDeviceId && availableCameras.some(c => c.deviceId === activeDeviceId)) {
+          cameraSelect.value = activeDeviceId;
+          currentCameraId = activeDeviceId;
+        } else if (currentCameraId && availableCameras.some(c => c.deviceId === currentCameraId)) {
+          cameraSelect.value = currentCameraId;
+        }
+        cameraSelectWrap.classList.add('visible');
+      } catch (e) {}
+    }
+
+    async function startScanner(target, overrideDeviceId = null) {
       scanTarget = target;
 
       if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1769,9 +1993,12 @@
         return;
       }
 
+      await stopCameraTracks();
       const detector = createNativeDetector();
       scannerModal.classList.add('open');
       scannerStatus.textContent = 'מפעיל מצלמה...';
+
+      const desiredId = overrideDeviceId || currentCameraId;
 
       if (detector) {
         scanVideo.style.display = 'block';
@@ -1779,13 +2006,42 @@
         qrReaderEl.style.display = 'none';
 
         try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false
-          });
+          const videoConstraints = desiredId
+            ? { deviceId: { exact: desiredId } }
+            : { facingMode: { ideal: 'environment' } };
+
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+          } catch (firstErr) {
+            if (desiredId) {
+              // אם ה-deviceId השמור כבר לא זמין, חוזרים לברירת מחדל אחורית
+              currentCameraId = null;
+              try { localStorage.removeItem(CAMERA_ID_KEY); } catch (e) {}
+              mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' } },
+                audio: false
+              });
+            } else {
+              throw firstErr;
+            }
+          }
+
+          const track = mediaStream.getVideoTracks()[0];
+          const activeId = track && track.getSettings ? track.getSettings().deviceId : null;
+          // הפעלת פוקוס רציף אם המכשיר תומך (משפר קריאת ברקודים מקרוב)
+          if (track && track.getCapabilities && track.applyConstraints) {
+            try {
+              const caps = track.getCapabilities();
+              if (caps.focusMode && caps.focusMode.includes('continuous')) {
+                await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+              }
+            } catch (e) {}
+          }
+
           scanVideo.srcObject = mediaStream;
           await scanVideo.play();
           scannerStatus.textContent = 'כוון את המצלמה לברקוד...';
+          refreshCameraList(activeId);
 
           scanTimer = setInterval(async () => {
             if (scanVideo.readyState < 2) return;
@@ -1809,13 +2065,15 @@
         qrReaderEl.style.display = 'block';
         try {
           html5QrInstance = new Html5Qrcode('qrReader');
+          const camConfig = desiredId ? { deviceId: { exact: desiredId } } : { facingMode: 'environment' };
           await html5QrInstance.start(
-            { facingMode: 'environment' },
+            camConfig,
             { fps: 10, qrbox: { width: 250, height: 140 } },
             (decodedText) => applyScannedCode(decodedText),
             () => {}
           );
           scannerStatus.textContent = 'כוון את המצלמה לברקוד...';
+          refreshCameraList(desiredId);
           return;
         } catch (err) {
           openPhotoCapture();
@@ -1825,6 +2083,25 @@
 
       openPhotoCapture();
     }
+
+    cameraSelect.onchange = () => {
+      const chosenId = cameraSelect.value;
+      if (!chosenId) return;
+      currentCameraId = chosenId;
+      try { localStorage.setItem(CAMERA_ID_KEY, chosenId); } catch (e) {}
+      startScanner(scanTarget, chosenId);
+    };
+
+    switchCamBtn.onclick = () => {
+      if (availableCameras.length < 2) return;
+      const idx = availableCameras.findIndex(c => c.deviceId === cameraSelect.value);
+      const next = availableCameras[(idx + 1) % availableCameras.length];
+      if (!next) return;
+      cameraSelect.value = next.deviceId;
+      currentCameraId = next.deviceId;
+      try { localStorage.setItem(CAMERA_ID_KEY, next.deviceId); } catch (e) {}
+      startScanner(scanTarget, next.deviceId);
+    };
 
     cameraFileInput.onchange = async (e) => {
       const file = e.target.files[0];
@@ -1872,6 +2149,7 @@
       const desc = cleanField(descEl.value);
       const price = cleanField(priceEl.value);
       const location = cleanField(locationEl.value);
+      const weight = cleanField(weightEl.value);
       const promo = promoEl.checked;
 
       saveLastLocation(location);
@@ -1884,15 +2162,17 @@
           desc,
           price,
           location,
-          promo
+          promo,
+          weight
         };
         exitEditMode(true);
         showToast('✓ הרשומה עודכנה');
       } else {
-        records.push({ date: getToday(), sku, desc, price, location, promo });
+        records.push({ date: getToday(), sku, desc, price, location, promo, weight });
         skuEl.value = '';
         descEl.value = '';
         priceEl.value = '';
+        weightEl.value = '';
         promoEl.checked = false;
         // משאירים את המיקום האחרון כברירת מחדל לקנייה הבאה
         locationEl.value = location;
@@ -1900,10 +2180,12 @@
         syncPromoToggleStyle();
         autoFilledDesc = false;
         autoFilledSku = false;
+        autoFilledWeight = false;
         clearHint();
         showToast('✓ נשמר בהצלחה');
       }
 
+      skuAcList.classList.remove('open');
       descAcList.classList.remove('open');
       locAcList.classList.remove('open');
       persistAndSync();

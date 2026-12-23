@@ -17,6 +17,42 @@
     body { margin: 0; padding: 12px; background: #f1f5f9; color: #0f172a; max-width: 600px; margin-inline: auto; }
     .card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 12px; }
     .card.editing { border: 2px solid #f59e0b; }
+    /* טאבים להפרדה בין מסך הכנסה למסך פריטים */
+    .nav-tabs {
+      position: sticky; top: 8px; z-index: 40;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #e2e8f0; padding: 5px; border-radius: 12px;
+      margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    .nav-tab {
+      background: transparent; color: #475569; padding: 10px 8px;
+      font-size: 15px; font-weight: 700; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+    .nav-tab:active { background: rgba(255,255,255,0.6); }
+    .nav-tab.active {
+      background: #fff; color: #2563eb;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+    .tab-badge {
+      font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+      background: #cbd5e1; color: #334155;
+    }
+    .nav-tab.active .tab-badge { background: #dbeafe; color: #1d4ed8; }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* הודעת אישור קצרה (Toast) */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(16px);
+      background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 1100;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
 
     /* סרגל Google Sheets */
     .drive-bar {
@@ -50,8 +86,14 @@
     input:focus { outline: 2px solid #2563eb; border-color: transparent; }
     button { background: #2563eb; color: #fff; border: none; font-weight: 700; cursor: pointer; }
     button:active { background: #1d4ed8; }
-    button.scan-btn { width: auto; padding: 0 14px; background: #0f172a; color: #fff; font-size: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    button.scan-btn:active { background: #334155; }
+    button.scan-btn {
+      width: 100%; min-height: 54px; padding: 14px 16px;
+      background: #0f172a; color: #fff; font-size: 17px; font-weight: 700;
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 10px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+    }
+    button.scan-btn .scan-icon { font-size: 22px; line-height: 1; }
+    button.scan-btn:active { background: #334155; transform: scale(0.99); }
     button.save-edit { background: #d97706; }
     button.cancel-edit { background: #e2e8f0; color: #0f172a; width: auto; padding-inline: 18px; display: none; }
 
@@ -265,14 +307,22 @@
     </div>
   </div>
 
-  <div class="card" id="formCard">
+  <!-- ניווט בין מסך הכנסה למסך פריטים -->
+  <div class="nav-tabs" role="tablist">
+    <button type="button" id="tabAdd" class="nav-tab active" role="tab" aria-selected="true">➕ הוספה</button>
+    <button type="button" id="tabItems" class="nav-tab" role="tab" aria-selected="false">📋 פריטים <span id="tabItemsBadge" class="tab-badge">0</span></button>
+  </div>
+
+  <div class="card view-panel active" id="formCard">
     <form id="addForm">
-      <div class="input-with-btn">
-        <div class="ac-wrap">
-          <input id="sku" class="has-clear" list="skuList" placeholder="מק&quot;ט / ברקוד (אופציונלי)" autocomplete="off">
-          <button type="button" id="clearSkuBtn" class="clear-input-btn" title="נקה מק&quot;ט">✕</button>
-        </div>
-        <button type="button" id="scanItemBtn" class="scan-btn" title="סרוק ברקוד להוספה">📷</button>
+      <button type="button" id="scanItemBtn" class="scan-btn" title="סרוק ברקוד להוספה">
+        <span class="scan-icon">📷</span>
+        <span>סרוק ברקוד</span>
+      </button>
+
+      <div class="ac-wrap">
+        <input id="sku" class="has-clear" list="skuList" placeholder="מק&quot;ט / ברקוד (אופציונלי)" autocomplete="off">
+        <button type="button" id="clearSkuBtn" class="clear-input-btn" title="נקה מק&quot;ט">✕</button>
       </div>
 
       <div class="ac-wrap">
@@ -308,7 +358,7 @@
     <datalist id="skuList"></datalist>
   </div>
 
-  <div class="card">
+  <div class="card view-panel" id="itemsCard">
     <div class="tools">
       <span id="count">0 מוצרים</span>
       <div class="tool-btns">
@@ -318,12 +368,20 @@
       <input id="fileInput" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
       <input id="cameraFileInput" type="file" accept="image/*" capture="environment" hidden>
     </div>
-    <div class="input-with-btn search-wrap">
-      <input id="search" placeholder="🔍 חיפוש לפי מק&quot;ט, תיאור, מיקום או 'מבצע'..." autocomplete="off">
-      <button type="button" id="scanSearchBtn" class="scan-btn" title="סרוק ברקוד לחיפוש">📷</button>
+    <div class="search-wrap" style="display:flex; flex-direction:column; gap:8px;">
+      <button type="button" id="scanSearchBtn" class="scan-btn" title="סרוק ברקוד לחיפוש">
+        <span class="scan-icon">📷</span>
+        <span>סרוק ברקוד לחיפוש</span>
+      </button>
+      <div class="ac-wrap">
+        <input id="search" class="has-clear" placeholder="🔍 חיפוש לפי מק&quot;ט, תיאור, מיקום או 'מבצע'..." autocomplete="off">
+        <button type="button" id="clearSearchBtn" class="clear-input-btn" title="נקה חיפוש">✕</button>
+      </div>
     </div>
     <div id="list"></div>
   </div>
+
+  <div id="toast" class="toast"></div>
 
   <!-- חלונית סריקת מצלמה חיה -->
   <div id="scannerModal" class="scanner-modal">
@@ -388,6 +446,9 @@
 
     let records = [];
     let editingIndex = null;
+    let currentTab = 'add';
+    let returnTabAfterEdit = null;
+    let toastTimer = null;
     let autoFilledDesc = false;
     let autoFilledSku = false;
 
@@ -451,7 +512,13 @@
     const driveText = document.getElementById('driveText');
     const driveBtn = document.getElementById('driveBtn');
     const openSheetLink = document.getElementById('openSheetLink');
+    const tabAdd = document.getElementById('tabAdd');
+    const tabItems = document.getElementById('tabItems');
+    const tabItemsBadge = document.getElementById('tabItemsBadge');
     const formCard = document.getElementById('formCard');
+    const itemsCard = document.getElementById('itemsCard');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const toastEl = document.getElementById('toast');
     const addForm = document.getElementById('addForm');
     const submitBtn = document.getElementById('submitBtn');
     const cancelBtn = document.getElementById('cancelBtn');
@@ -524,11 +591,36 @@
       try { localStorage.setItem(LAST_LOC_KEY, clean); } catch (e) {}
     }
 
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab === 'items' ? 'items' : 'add';
+      const isAdd = currentTab === 'add';
+      tabAdd.classList.toggle('active', isAdd);
+      tabAdd.setAttribute('aria-selected', String(isAdd));
+      tabItems.classList.toggle('active', !isAdd);
+      tabItems.setAttribute('aria-selected', String(!isAdd));
+      formCard.classList.toggle('active', isAdd);
+      itemsCard.classList.toggle('active', !isAdd);
+      descAcList.classList.remove('open');
+      locAcList.classList.remove('open');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    tabAdd.onclick = () => switchTab('add');
+    tabItems.onclick = () => switchTab('items');
+
     function syncClearBtns() {
       clearSkuBtn.classList.toggle('visible', skuEl.value.length > 0);
       clearDescBtn.classList.toggle('visible', descEl.value.length > 0);
       clearPriceBtn.classList.toggle('visible', priceEl.value.length > 0);
       clearLocBtn.classList.toggle('visible', locationEl.value.length > 0);
+      clearSearchBtn.classList.toggle('visible', searchEl.value.length > 0);
     }
 
     function applyDefaultLocation(force = false) {
@@ -573,6 +665,14 @@
     });
 
     priceEl.addEventListener('input', syncClearBtns);
+
+    clearSearchBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      searchEl.value = '';
+      syncClearBtns();
+      render();
+      searchEl.focus();
+    });
 
     function updateSheetLink() {
       if (spreadsheetId) {
@@ -1460,8 +1560,10 @@
       document.getElementById('skuList').innerHTML = skus.map(v => `<option value="${escapeHtml(v)}">`).join('');
     }
 
-    function exitEditMode() {
+    function exitEditMode(returnToPrev = false) {
+      const targetTab = returnToPrev ? returnTabAfterEdit : null;
       editingIndex = null;
+      returnTabAfterEdit = null;
       autoFilledDesc = false;
       autoFilledSku = false;
       formCard.classList.remove('editing');
@@ -1472,11 +1574,13 @@
       addForm.reset();
       syncPromoToggleStyle();
       applyDefaultLocation(true);
+      if (targetTab) switchTab(targetTab);
     }
 
     function startEdit(idx) {
       const r = records[idx];
       if (!r) return;
+      returnTabAfterEdit = currentTab;
       editingIndex = idx;
       autoFilledDesc = false;
       autoFilledSku = false;
@@ -1492,7 +1596,7 @@
       submitBtn.textContent = 'עדכן רשומה';
       submitBtn.classList.add('save-edit');
       cancelBtn.style.display = 'block';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      switchTab('add');
       descEl.focus();
     }
 
@@ -1522,6 +1626,7 @@
       });
 
       const totalProducts = groupsMap.size;
+      tabItemsBadge.textContent = totalProducts;
       countEl.textContent = records.length === totalProducts
         ? `${totalProducts} מוצרים`
         : `${totalProducts} מוצרים (${records.length} מדידות)`;
@@ -1622,7 +1727,9 @@
       stopScanner();
 
       if (scanTarget === 'search') {
+        switchTab('items');
         searchEl.value = code;
+        syncClearBtns();
         render();
         searchEl.focus();
       } else {
@@ -1769,7 +1876,8 @@
 
       saveLastLocation(location);
 
-      if (editingIndex !== null && records[editingIndex]) {
+      const wasEditing = editingIndex !== null && Boolean(records[editingIndex]);
+      if (wasEditing) {
         records[editingIndex] = {
           date: records[editingIndex].date,
           sku,
@@ -1778,7 +1886,8 @@
           location,
           promo
         };
-        exitEditMode();
+        exitEditMode(true);
+        showToast('✓ הרשומה עודכנה');
       } else {
         records.push({ date: getToday(), sku, desc, price, location, promo });
         skuEl.value = '';
@@ -1792,6 +1901,7 @@
         autoFilledDesc = false;
         autoFilledSku = false;
         clearHint();
+        showToast('✓ נשמר בהצלחה');
       }
 
       descAcList.classList.remove('open');
@@ -1799,10 +1909,10 @@
       persistAndSync();
       updateAutocomplete();
       render();
-      skuEl.focus();
+      if (!wasEditing) skuEl.focus();
     };
 
-    cancelBtn.onclick = exitEditMode;
+    cancelBtn.onclick = () => exitEditMode(true);
 
     document.getElementById('exportBtn').onclick = () => {
       if (!records.length) return;
@@ -1844,7 +1954,7 @@
       reader.readAsText(file, 'utf-8');
     };
 
-    searchEl.oninput = render;
+    searchEl.oninput = () => { syncClearBtns(); render(); };
     updateAutocomplete();
     render();
     updateSheetLink();

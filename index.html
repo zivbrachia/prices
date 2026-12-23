@@ -15,7 +15,7 @@
     .card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 12px; }
     .card.editing { border: 2px solid #f59e0b; }
 
-    /* סרגל Google Drive */
+    /* סרגל Google Sheets */
     .drive-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 12px; background: #fff; border-radius: 12px;
@@ -27,13 +27,16 @@
     .dot.syncing { background: #2563eb; animation: pulse 1s infinite; }
     .dot.warn { background: #f59e0b; }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .drive-actions { display: flex; gap: 6px; }
-    button.btn-drive {
+    .drive-actions { display: flex; gap: 6px; align-items: center; }
+    button.btn-drive, a.btn-sheet-link {
       width: auto; padding: 7px 12px; font-size: 13px; font-weight: 600;
-      background: #0f172a; color: #fff; border-radius: 8px;
+      background: #15803d; color: #fff; border-radius: 8px; text-decoration: none;
+      display: inline-flex; align-items: center;
     }
     button.btn-drive.connected { background: #e2e8f0; color: #0f172a; }
     button.btn-drive.warn { background: #d97706; color: #fff; }
+    a.btn-sheet-link { background: #dcfce7; color: #166534; display: none; }
+    a.btn-sheet-link.visible { display: inline-flex; }
 
     form { display: flex; flex-direction: column; gap: 10px; }
     .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
@@ -235,14 +238,15 @@
 </head>
 <body>
 
-  <!-- סרגל חיבור וסנכרון ל-Google Drive -->
+  <!-- סרגל חיבור וסנכרון ל-Google Sheets -->
   <div class="drive-bar">
     <div class="drive-status">
       <span id="driveDot" class="dot"></span>
-      <span id="driveText">מקומי בלבד (לא מחובר ל-Drive)</span>
+      <span id="driveText">מקומי בלבד (לא מחובר ל-Google Sheets)</span>
     </div>
     <div class="drive-actions">
-      <button type="button" id="driveBtn" class="btn-drive">התחבר ל-Drive</button>
+      <a id="openSheetLink" class="btn-sheet-link" href="#" target="_blank" rel="noopener">פתח גיליון ↗</a>
+      <button type="button" id="driveBtn" class="btn-drive">התחבר ל-Sheets</button>
     </div>
   </div>
 
@@ -283,10 +287,10 @@
     <div class="tools">
       <span id="count">0 רשומות</span>
       <div class="tool-btns">
-        <button id="importBtn" type="button" class="btn-small">ייבוא מ-TXT</button>
-        <button id="exportBtn" type="button" class="btn-small">ייצוא ל-TXT</button>
+        <button id="importBtn" type="button" class="btn-small">ייבוא CSV/TXT</button>
+        <button id="exportBtn" type="button" class="btn-small">ייצוא ל-CSV</button>
       </div>
-      <input id="fileInput" type="file" accept=".txt,text/plain" hidden>
+      <input id="fileInput" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
       <input id="cameraFileInput" type="file" accept="image/*" capture="environment" hidden>
     </div>
     <div class="input-with-btn search-wrap">
@@ -341,15 +345,17 @@
 
   <script>
     // =========================================================================
-    // הגדרה חד-פעמית: הדבק כאן את ה-Client ID שקיבלת מ-Google Cloud Console
+    // Google Sheets + Drive API (הרשאת drive.file בלבד — גישה רק לגיליון של האפליקציה)
     // =========================================================================
     const GOOGLE_CLIENT_ID = '807211589239-aan7i3nij5ro5ocgv6q49s6qflcbmfbb.apps.googleusercontent.com';
-    const DRIVE_FILE_NAME = 'prices.txt';
+    const SPREADSHEET_NAME = 'מעקב מחירים';
+    const SHEET_TAB_NAME = 'מחירים';
+    const SHEET_HEADERS = ['תאריך', 'מק"ט', 'תיאור', 'מחיר', 'מיקום', 'מבצע'];
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
     const STORAGE_KEY = 'price_tracker_records';
     const DIRTY_KEY = 'price_tracker_dirty';
-    const DRIVE_FILE_ID_KEY = 'price_tracker_drive_file_id';
+    const SHEET_ID_KEY = 'price_tracker_sheet_id';
     const TOKEN_STORAGE_KEY = 'price_tracker_drive_token';
 
     const CHART_COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626', '#0891b2', '#ca8a04', '#db2777'];
@@ -359,11 +365,11 @@
     let autoFilledDesc = false;
     let autoFilledSku = false;
 
-    // מצב Google Drive
+    // מצב Google Sheets
     let tokenClient = null;
     let accessToken = null;
     let tokenExpiresAt = 0;
-    let driveFileId = null;
+    let spreadsheetId = null;
     let isSyncing = false;
     let pendingUpload = false;
 
@@ -381,22 +387,22 @@
       if (!r || typeof r !== 'object') return null;
       if ('sku' in r || 'desc' in r) {
         return {
-          date: r.date || '',
-          sku: r.sku || '',
-          desc: r.desc || '',
-          price: r.price || '',
-          location: r.location || '',
+          date: String(r.date || ''),
+          sku: String(r.sku || ''),
+          desc: String(r.desc || ''),
+          price: String(r.price ?? ''),
+          location: String(r.location || ''),
           promo: parsePromoFlag(r.promo)
         };
       }
       const oldItem = String(r.item || '').trim();
       const isCodeOnly = /^[0-9A-Za-z\-_]{4,}$/.test(oldItem) && /\d{4,}/.test(oldItem);
       return {
-        date: r.date || '',
+        date: String(r.date || ''),
         sku: isCodeOnly ? oldItem : '',
         desc: isCodeOnly ? '' : oldItem,
-        price: r.price || '',
-        location: r.location || '',
+        price: String(r.price ?? ''),
+        location: String(r.location || ''),
         promo: parsePromoFlag(r.promo)
       };
     }
@@ -404,7 +410,7 @@
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) records = JSON.parse(saved).map(normalizeRecord).filter(Boolean);
-      driveFileId = localStorage.getItem(DRIVE_FILE_ID_KEY) || null;
+      spreadsheetId = localStorage.getItem(SHEET_ID_KEY) || null;
       const savedTok = sessionStorage.getItem(TOKEN_STORAGE_KEY);
       if (savedTok) {
         const parsedTok = JSON.parse(savedTok);
@@ -418,6 +424,7 @@
     const driveDot = document.getElementById('driveDot');
     const driveText = document.getElementById('driveText');
     const driveBtn = document.getElementById('driveBtn');
+    const openSheetLink = document.getElementById('openSheetLink');
     const formCard = document.getElementById('formCard');
     const addForm = document.getElementById('addForm');
     const submitBtn = document.getElementById('submitBtn');
@@ -456,7 +463,7 @@
     const histList = document.getElementById('histList');
 
     const getToday = () => new Date().toLocaleDateString('he-IL');
-    const cleanField = (str) => String(str).trim().replace(/\|/g, '-');
+    const cleanField = (str) => String(str).trim();
     const normKey = (str) => String(str || '').trim().toLowerCase();
     const isDirty = () => { try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) { return false; } };
     const setDirty = (val) => { try { localStorage.setItem(DIRTY_KEY, val ? '1' : '0'); } catch (e) {} };
@@ -466,12 +473,20 @@
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[m]));
 
+    function updateSheetLink() {
+      if (spreadsheetId) {
+        openSheetLink.href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
+        openSheetLink.classList.add('visible');
+      } else {
+        openSheetLink.classList.remove('visible');
+      }
+    }
+
     function syncPromoToggleStyle() {
       promoToggle.classList.toggle('active', promoEl.checked);
     }
     promoEl.addEventListener('change', syncPromoToggleStyle);
 
-    // פענוח תאריך בפורמט he-IL (DD.MM.YYYY / DD/MM/YYYY) או ISO (YYYY-MM-DD) למיון כרונולוגי
     function parseDateMs(dateStr, fallbackOrder = 0) {
       const s = String(dateStr || '').trim();
       const dmy = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
@@ -503,7 +518,6 @@
       return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.00$/, '');
     }
 
-    // זיהוי רשומות היסטוריות של אותו מוצר (לפי מק"ט אם קיים, אחרת לפי תיאור)
     function getProductHistory(sku, desc) {
       const sKey = normKey(sku);
       const dKey = normKey(desc);
@@ -515,12 +529,7 @@
         if (sameSku || sameDesc || crossDesc) {
           const numPrice = parseFloat(String(r.price).replace(',', '.'));
           if (!isNaN(numPrice)) {
-            matched.push({
-              ...r,
-              idx,
-              numPrice,
-              ts: parseDateMs(r.date, idx)
-            });
+            matched.push({ ...r, idx, numPrice, ts: parseDateMs(r.date, idx) });
           }
         }
       });
@@ -532,43 +541,105 @@
       return getProductHistory(r.sku, r.desc).length;
     }
 
-    // פורמט TXT: תאריך | מק"ט | תיאור | מחיר | מיקום | מבצע (עמודה 6 אופציונלית)
-    function serializeRecords(list) {
-      return list.map(r => {
-        const base = `${r.date} | ${r.sku} | ${r.desc} | ${r.price} | ${r.location}`;
-        return r.promo ? `${base} | מבצע` : base;
-      }).join('\n');
+    // המרת רשומות לשורות גיליון (מחיר כמספר כדי ש-Sheets יאפשר חישובים/גרפים, מק"ט כמחרוזת)
+    function recordsToSheetValues(list) {
+      const rows = list.map(r => {
+        const num = parseFloat(String(r.price).replace(',', '.'));
+        return [
+          r.date || '',
+          r.sku || '',
+          r.desc || '',
+          isNaN(num) ? (r.price || '') : num,
+          r.location || '',
+          r.promo ? 'מבצע' : ''
+        ];
+      });
+      return [SHEET_HEADERS, ...rows];
     }
 
-    function parseTxtContent(text) {
-      return String(text || '')
-        .split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(Boolean)
-        .map(l => {
-          const parts = l.split('|').map(s => s.trim());
-          if (parts.length >= 5) {
-            return {
-              date: parts[0] || getToday(),
-              sku: parts[1] || '',
-              desc: parts[2] || '',
-              price: parts[3] || '',
-              location: parts[4] || '',
-              promo: parts.length >= 6 ? parsePromoFlag(parts[5]) : false
-            };
-          }
-          if (parts.length >= 3) {
-            return normalizeRecord({
-              date: parts[0] || getToday(),
-              item: parts[1] || '',
-              price: parts[2] || '',
-              location: parts[3] || '',
-              promo: false
-            });
-          }
-          return null;
-        })
-        .filter(Boolean);
+    function sheetValuesToRecords(values) {
+      if (!Array.isArray(values) || !values.length) return [];
+      const out = [];
+      values.forEach((row, idx) => {
+        if (!Array.isArray(row) || row.every(c => !String(c ?? '').trim())) return;
+        const c0 = String(row[0] ?? '').trim();
+        // דילוג על שורת כותרת
+        if (idx === 0 && (c0 === 'תאריך' || c0.toLowerCase() === 'date')) return;
+        out.push({
+          date: c0 || getToday(),
+          sku: String(row[1] ?? '').trim(),
+          desc: String(row[2] ?? '').trim(),
+          price: String(row[3] ?? '').trim(),
+          location: String(row[4] ?? '').trim(),
+          promo: parsePromoFlag(row[5])
+        });
+      });
+      return out;
+    }
+
+    // תמיכה בייצוא CSV (עם BOM לעברית תקינה באקסל) וייבוא CSV או TXT
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function serializeCsv(list) {
+      const lines = [SHEET_HEADERS.map(csvEscape).join(',')];
+      list.forEach(r => {
+        lines.push([r.date, r.sku, r.desc, r.price, r.location, r.promo ? 'מבצע' : ''].map(csvEscape).join(','));
+      });
+      return '\uFEFF' + lines.join('\n');
+    }
+
+    function parseCsvLine(line) {
+      const res = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') { inQuotes = false; }
+          else { cur += ch; }
+        } else {
+          if (ch === '"') { inQuotes = true; }
+          else if (ch === ',') { res.push(cur.trim()); cur = ''; }
+          else { cur += ch; }
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function parseImportedFile(text) {
+      const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return [];
+      const isPipe = lines[0].includes('|');
+      const rows = lines.map(l => isPipe ? l.split('|').map(s => s.trim()) : parseCsvLine(l));
+
+      const out = [];
+      rows.forEach((parts, idx) => {
+        if (idx === 0 && (parts[0] === 'תאריך' || (parts[0] || '').toLowerCase() === 'date')) return;
+        if (parts.length >= 5) {
+          out.push({
+            date: parts[0] || getToday(),
+            sku: parts[1] || '',
+            desc: parts[2] || '',
+            price: parts[3] || '',
+            location: parts[4] || '',
+            promo: parts.length >= 6 ? parsePromoFlag(parts[5]) : false
+          });
+        } else if (parts.length >= 3) {
+          out.push(normalizeRecord({
+            date: parts[0] || getToday(),
+            item: parts[1] || '',
+            price: parts[2] || '',
+            location: parts[3] || '',
+            promo: false
+          }));
+        }
+      });
+      return out.filter(Boolean);
     }
 
     function setDriveUI(state, text, btnLabel) {
@@ -576,6 +647,7 @@
       driveText.textContent = text;
       if (btnLabel) driveBtn.textContent = btnLabel;
       driveBtn.className = 'btn-drive' + (state === 'ok' ? ' connected' : state === 'warn' ? ' warn' : '');
+      updateSheetLink();
     }
 
     function saveLocal(markDirty = true) {
@@ -588,11 +660,231 @@
     function persistAndSync() {
       saveLocal(true);
       if (hasValidToken()) {
-        uploadToDrive();
-      } else if (driveFileId) {
-        setDriveUI('warn', 'נשמר מקומית · לחץ לסנכרון ל-Drive', 'סנכרן Drive');
+        uploadToSheet();
+      } else if (spreadsheetId) {
+        setDriveUI('warn', 'נשמר מקומית · לחץ לסנכרון ל-Sheets', 'סנכרן Sheets');
       }
     }
+
+    // =========================================================================
+    // Google Sheets API v4 + Drive API v3 (למציאת הגיליון)
+    // =========================================================================
+    async function googleFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      headers.set('Authorization', `Bearer ${accessToken}`);
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        accessToken = null;
+        tokenExpiresAt = 0;
+        try { sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
+        setDriveUI('warn', 'פג תוקף החיבור ל-Sheets', 'חבר מחדש');
+        throw new Error('TOKEN_EXPIRED');
+      }
+      return res;
+    }
+
+    async function findSpreadsheet() {
+      const q = encodeURIComponent(
+        `name='${SPREADSHEET_NAME}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
+      );
+      const res = await googleFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`);
+      if (!res.ok) throw new Error('DRIVE_SEARCH_FAILED');
+      const data = await res.json();
+      return (data.files && data.files.length > 0) ? data.files[0].id : null;
+    }
+
+    async function createSpreadsheet() {
+      const res = await googleFetch('https://sheets.googleapis.com/v4/spreadsheets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          properties: { title: SPREADSHEET_NAME, locale: 'iw_IL' },
+          sheets: [{
+            properties: {
+              title: SHEET_TAB_NAME,
+              rightToLeft: true,
+              gridProperties: { frozenRowCount: 1 }
+            }
+          }]
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        if (errText.includes('has not been used') || errText.includes('disabled')) {
+          throw new Error('SHEETS_API_DISABLED');
+        }
+        throw new Error('SHEET_CREATE_FAILED');
+      }
+      const data = await res.json();
+      return data.spreadsheetId;
+    }
+
+    async function readSpreadsheet(id) {
+      const res = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A:F`);
+      if (!res.ok) {
+        const errText = await res.text();
+        if (errText.includes('has not been used') || errText.includes('disabled')) {
+          throw new Error('SHEETS_API_DISABLED');
+        }
+        throw new Error('SHEET_READ_FAILED');
+      }
+      const data = await res.json();
+      return sheetValuesToRecords(data.values || []);
+    }
+
+    async function writeSpreadsheet(id, list) {
+      const clearRes = await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A:F:clear`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+      );
+      if (!clearRes.ok) throw new Error('SHEET_CLEAR_FAILED');
+
+      const values = recordsToSheetValues(list);
+      const putRes = await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/A1?valueInputOption=RAW`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values })
+        }
+      );
+      if (!putRes.ok) throw new Error('SHEET_WRITE_FAILED');
+    }
+
+    function mergeUnique(remoteList, localList) {
+      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? '1' : '0'}`;
+      const seen = new Set(remoteList.map(keyOf));
+      const merged = [...remoteList];
+      localList.forEach(r => {
+        const k = keyOf(r);
+        if (!seen.has(k)) {
+          seen.add(k);
+          merged.push(r);
+        }
+      });
+      return merged;
+    }
+
+    function handleSyncError(err) {
+      if (err.message === 'TOKEN_EXPIRED') return;
+      if (err.message === 'SHEETS_API_DISABLED') {
+        setDriveUI('warn', 'יש להפעיל Google Sheets API ב-Cloud Console', 'נסה שוב');
+        alert('נדרש להפעיל את Google Sheets API בפרויקט שלך ב-Google Cloud Console:\nAPIs & Services -> Library -> Google Sheets API -> Enable');
+      } else {
+        setDriveUI('warn', 'שגיאת סנכרון · נשמר מקומית', 'נסה שוב');
+      }
+    }
+
+    async function uploadToSheet() {
+      if (!hasValidToken()) return;
+      if (isSyncing) { pendingUpload = true; return; }
+      isSyncing = true;
+      setDriveUI('syncing', 'שומר ל-Google Sheets...', 'מסנכרן...');
+
+      try {
+        if (!spreadsheetId) spreadsheetId = await findSpreadsheet();
+        if (!spreadsheetId) spreadsheetId = await createSpreadsheet();
+        try {
+          await writeSpreadsheet(spreadsheetId, records);
+        } catch (e) {
+          if (e.message === 'TOKEN_EXPIRED' || e.message === 'SHEETS_API_DISABLED') throw e;
+          spreadsheetId = await createSpreadsheet();
+          await writeSpreadsheet(spreadsheetId, records);
+        }
+        try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
+        setDirty(false);
+        const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        setDriveUI('ok', `מסונכרן ל-Sheets (${timeStr})`, 'סנכרן עכשיו');
+      } catch (err) {
+        handleSyncError(err);
+      } finally {
+        isSyncing = false;
+        if (pendingUpload) {
+          pendingUpload = false;
+          uploadToSheet();
+        }
+      }
+    }
+
+    async function initialSheetSync() {
+      if (!hasValidToken()) return;
+      isSyncing = true;
+      setDriveUI('syncing', 'מתחבר לגיליון ב-Google Sheets...', 'מסנכרן...');
+
+      try {
+        const foundId = await findSpreadsheet();
+        if (foundId) {
+          spreadsheetId = foundId;
+          try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
+          const sheetRecords = await readSpreadsheet(spreadsheetId);
+
+          if (isDirty() && records.length > 0) {
+            records = mergeUnique(sheetRecords, records);
+            saveLocal(false);
+            await writeSpreadsheet(spreadsheetId, records);
+          } else if (sheetRecords.length > 0 || records.length === 0) {
+            records = sheetRecords;
+            saveLocal(false);
+          } else {
+            await writeSpreadsheet(spreadsheetId, records);
+            setDirty(false);
+          }
+        } else {
+          spreadsheetId = await createSpreadsheet();
+          try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
+          await writeSpreadsheet(spreadsheetId, records);
+          setDirty(false);
+        }
+
+        updateAutocomplete();
+        render();
+        const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        setDriveUI('ok', `מסונכרן ל-Sheets (${timeStr})`, 'סנכרן עכשיו');
+      } catch (err) {
+        handleSyncError(err);
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function connectSheets() {
+      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('PASTE_YOUR_GOOGLE_CLIENT_ID')) {
+        alert('יש להגדיר קודם את ה-GOOGLE_CLIENT_ID בקוד.');
+        return;
+      }
+      if (hasValidToken()) {
+        initialSheetSync();
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        alert('ספריית ההתחברות של גוגל עדיין נטענת (או שאין חיבור לאינטרנט). נסה שוב בעוד רגע.');
+        return;
+      }
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp.error || !resp.access_token) {
+              setDriveUI('warn', 'ההתחברות בוטלה', 'התחבר ל-Sheets');
+              return;
+            }
+            accessToken = resp.access_token;
+            tokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
+            try {
+              sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
+                token: accessToken,
+                expiresAt: tokenExpiresAt
+              }));
+            } catch (e) {}
+            initialSheetSync();
+          }
+        });
+      }
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
+
+    driveBtn.onclick = connectSheets;
 
     // =========================================================================
     // היסטוריית מחירים וגרף SVG אינטראקטיבי לפי מיקום (עובד גם אופליין)
@@ -694,13 +986,9 @@
         const loc = p.location || 'ללא מיקום';
         let deltaHtml = '';
         if (p.delta !== null) {
-          if (Math.abs(p.delta) < 0.005) {
-            deltaHtml = `<span class="delta same">ללא שינוי</span>`;
-          } else if (p.delta > 0) {
-            deltaHtml = `<span class="delta up">+${formatPrice(p.delta)} ₪</span>`;
-          } else {
-            deltaHtml = `<span class="delta down">${formatPrice(p.delta)} ₪</span>`;
-          }
+          if (Math.abs(p.delta) < 0.005) deltaHtml = `<span class="delta same">ללא שינוי</span>`;
+          else if (p.delta > 0) deltaHtml = `<span class="delta up">+${formatPrice(p.delta)} ₪</span>`;
+          else deltaHtml = `<span class="delta down">${formatPrice(p.delta)} ₪</span>`;
         }
         const promoTag = p.promo ? `<span class="promo-badge">🏷️ מבצע</span>` : '';
         return `
@@ -723,18 +1011,11 @@
     }
 
     function drawPriceChart(points, locColor) {
-      const W = 500;
-      const H = 220;
-      const padL = 46;
-      const padR = 18;
-      const padT = 16;
-      const padB = 34;
-      const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
+      const W = 500, H = 220, padL = 46, padR = 18, padT = 16, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
 
       const prices = points.map(p => p.numPrice);
-      let minP = Math.min(...prices);
-      let maxP = Math.max(...prices);
+      let minP = Math.min(...prices), maxP = Math.max(...prices);
       if (minP === maxP) {
         const pad = Math.max(1, minP * 0.1);
         minP = Math.max(0, minP - pad);
@@ -746,8 +1027,7 @@
       }
 
       const times = points.map(p => p.ts);
-      const minT = Math.min(...times);
-      const maxT = Math.max(...times);
+      const minT = Math.min(...times), maxT = Math.max(...times);
       const sameTime = minT === maxT;
 
       const getX = (p, i) => {
@@ -758,9 +1038,8 @@
       const getY = (price) => padT + plotH - ((price - minP) / (maxP - minP)) * plotH;
 
       let gridSvg = '';
-      const ySteps = 4;
-      for (let i = 0; i <= ySteps; i++) {
-        const val = minP + (i / ySteps) * (maxP - minP);
+      for (let i = 0; i <= 4; i++) {
+        const val = minP + (i / 4) * (maxP - minP);
         const y = getY(val);
         gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
         gridSvg += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${formatPrice(val)}</text>`;
@@ -785,8 +1064,7 @@
         byLoc.get(loc).push({ ...p, x: getX(p, i), y: getY(p.numPrice) });
       });
 
-      let linesSvg = '';
-      let dotsSvg = '';
+      let linesSvg = '', dotsSvg = '';
       const dotMeta = [];
 
       byLoc.forEach((series, loc) => {
@@ -798,9 +1076,7 @@
         series.forEach(pt => {
           const id = dotMeta.length;
           dotMeta.push({ loc, price: pt.numPrice, date: pt.date, color, promo: Boolean(pt.promo) });
-          const x = pt.x.toFixed(1);
-          const y = pt.y.toFixed(1);
-          // מחיר מבצע מוצג כמעוין עם מסגרת זהב, מחיר רגיל כעיגול
+          const x = pt.x.toFixed(1), y = pt.y.toFixed(1);
           const marker = pt.promo
             ? `<polygon points="${pt.x},${pt.y - 7.5} ${pt.x + 7.5},${pt.y} ${pt.x},${pt.y + 7.5} ${pt.x - 7.5},${pt.y}" fill="${color}" stroke="#f59e0b" stroke-width="2.2" />`
             : `<circle cx="${x}" cy="${y}" r="5.5" fill="${color}" stroke="#fff" stroke-width="2" />`;
@@ -815,10 +1091,7 @@
 
       chartContainer.innerHTML = `
         <svg class="chart-svg" viewBox="0 0 ${W} ${H}" dir="ltr">
-          ${gridSvg}
-          ${xLabelsSvg}
-          ${linesSvg}
-          ${dotsSvg}
+          ${gridSvg}${xLabelsSvg}${linesSvg}${dotsSvg}
         </svg>
       `;
 
@@ -836,209 +1109,12 @@
     }
 
     // =========================================================================
-    // Google Drive API (REST v3 + Google Identity Services)
-    // =========================================================================
-    async function driveFetch(url, options = {}) {
-      const headers = new Headers(options.headers || {});
-      headers.set('Authorization', `Bearer ${accessToken}`);
-      const res = await fetch(url, { ...options, headers });
-      if (res.status === 401) {
-        accessToken = null;
-        tokenExpiresAt = 0;
-        try { sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
-        setDriveUI('warn', 'פג תוקף החיבור ל-Drive', 'חבר מחדש');
-        throw new Error('TOKEN_EXPIRED');
-      }
-      return res;
-    }
-
-    async function findDriveFile() {
-      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
-      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`);
-      if (!res.ok) throw new Error('SEARCH_FAILED');
-      const data = await res.json();
-      return (data.files && data.files.length > 0) ? data.files[0].id : null;
-    }
-
-    async function createDriveFile(content) {
-      const metadata = { name: DRIVE_FILE_NAME, mimeType: 'text/plain' };
-      const boundary = '-------pricesAppBoundary314159';
-      const body =
-        `--${boundary}\r\n` +
-        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-        `${JSON.stringify(metadata)}\r\n` +
-        `--${boundary}\r\n` +
-        `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
-        `${content}\r\n` +
-        `--${boundary}--`;
-
-      const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-        method: 'POST',
-        headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` },
-        body
-      });
-      if (!res.ok) throw new Error('CREATE_FAILED');
-      const data = await res.json();
-      return data.id;
-    }
-
-    async function updateDriveFile(fileId, content) {
-      const res = await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
-        body: content
-      });
-      if (!res.ok) throw new Error('UPDATE_FAILED');
-    }
-
-    async function downloadDriveFile(fileId) {
-      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
-      if (!res.ok) throw new Error('DOWNLOAD_FAILED');
-      return await res.text();
-    }
-
-    function mergeUnique(driveList, localList) {
-      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? '1' : '0'}`;
-      const seen = new Set(driveList.map(keyOf));
-      const merged = [...driveList];
-      localList.forEach(r => {
-        const k = keyOf(r);
-        if (!seen.has(k)) {
-          seen.add(k);
-          merged.push(r);
-        }
-      });
-      return merged;
-    }
-
-    async function uploadToDrive() {
-      if (!hasValidToken()) return;
-      if (isSyncing) { pendingUpload = true; return; }
-      isSyncing = true;
-      setDriveUI('syncing', 'שומר ל-Google Drive...', 'מסנכרן...');
-
-      try {
-        const content = serializeRecords(records);
-        if (!driveFileId) {
-          driveFileId = await findDriveFile();
-        }
-        if (!driveFileId) {
-          driveFileId = await createDriveFile(content);
-        } else {
-          try {
-            await updateDriveFile(driveFileId, content);
-          } catch (e) {
-            if (e.message === 'TOKEN_EXPIRED') throw e;
-            driveFileId = await createDriveFile(content);
-          }
-        }
-        try { localStorage.setItem(DRIVE_FILE_ID_KEY, driveFileId); } catch (e) {}
-        setDirty(false);
-        const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-        setDriveUI('ok', `מסונכרן ל-Drive (${timeStr})`, 'סנכרן עכשיו');
-      } catch (err) {
-        if (err.message !== 'TOKEN_EXPIRED') {
-          setDriveUI('warn', 'שגיאת סנכרון · נשמר מקומית', 'נסה שוב');
-        }
-      } finally {
-        isSyncing = false;
-        if (pendingUpload) {
-          pendingUpload = false;
-          uploadToDrive();
-        }
-      }
-    }
-
-    async function initialDriveSync() {
-      if (!hasValidToken()) return;
-      isSyncing = true;
-      setDriveUI('syncing', 'מתחבר ל-prices.txt ב-Drive...', 'מסנכרן...');
-
-      try {
-        const foundId = await findDriveFile();
-        if (foundId) {
-          driveFileId = foundId;
-          try { localStorage.setItem(DRIVE_FILE_ID_KEY, driveFileId); } catch (e) {}
-          const text = await downloadDriveFile(driveFileId);
-          const driveRecords = parseTxtContent(text);
-
-          if (isDirty() && records.length > 0) {
-            records = mergeUnique(driveRecords, records);
-            saveLocal(false);
-            await updateDriveFile(driveFileId, serializeRecords(records));
-          } else if (driveRecords.length > 0 || records.length === 0) {
-            records = driveRecords;
-            saveLocal(false);
-          } else {
-            await updateDriveFile(driveFileId, serializeRecords(records));
-            setDirty(false);
-          }
-        } else {
-          driveFileId = await createDriveFile(serializeRecords(records));
-          try { localStorage.setItem(DRIVE_FILE_ID_KEY, driveFileId); } catch (e) {}
-          setDirty(false);
-        }
-
-        updateAutocomplete();
-        render();
-        const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-        setDriveUI('ok', `מסונכרן ל-Drive (${timeStr})`, 'סנכרן עכשיו');
-      } catch (err) {
-        if (err.message !== 'TOKEN_EXPIRED') {
-          setDriveUI('warn', 'לא ניתן לסנכרן כרגע', 'נסה שוב');
-        }
-      } finally {
-        isSyncing = false;
-      }
-    }
-
-    function connectDrive() {
-      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('PASTE_YOUR_GOOGLE_CLIENT_ID')) {
-        alert('יש להגדיר קודם את ה-GOOGLE_CLIENT_ID בקוד (ב-index.html) מ-Google Cloud Console.');
-        return;
-      }
-      if (hasValidToken()) {
-        initialDriveSync();
-        return;
-      }
-      if (!window.google || !google.accounts || !google.accounts.oauth2) {
-        alert('ספריית ההתחברות של גוגל עדיין נטענת (או שאין חיבור לאינטרנט). נסה שוב בעוד רגע.');
-        return;
-      }
-      if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
-          scope: DRIVE_SCOPE,
-          callback: (resp) => {
-            if (resp.error || !resp.access_token) {
-              setDriveUI('warn', 'ההתחברות ל-Drive בוטלה', 'התחבר ל-Drive');
-              return;
-            }
-            accessToken = resp.access_token;
-            tokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
-            try {
-              sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
-                token: accessToken,
-                expiresAt: tokenExpiresAt
-              }));
-            } catch (e) {}
-            initialDriveSync();
-          }
-        });
-      }
-      tokenClient.requestAccessToken({ prompt: '' });
-    }
-
-    driveBtn.onclick = connectDrive;
-
-    // =========================================================================
-    // הצלבה בין מק"ט לתיאור (כולל רפרנס היסטורי + חיווי מבצע + כפתור גרף)
+    // הצלבה בין מק"ט לתיאור
     // =========================================================================
     function findBySku(sku) {
       const k = normKey(sku);
       if (!k) return null;
-      let latestMatch = null;
-      let bestDesc = '';
+      let latestMatch = null, bestDesc = '';
       for (let i = records.length - 1; i >= 0; i--) {
         const r = records[i];
         if (normKey(r.sku) === k) {
@@ -1047,15 +1123,13 @@
           if (latestMatch && bestDesc) break;
         }
       }
-      if (!latestMatch) return null;
-      return { ...latestMatch, desc: bestDesc || latestMatch.desc };
+      return latestMatch ? { ...latestMatch, desc: bestDesc || latestMatch.desc } : null;
     }
 
     function findByDesc(desc) {
       const k = normKey(desc);
       if (!k) return null;
-      let latestMatch = null;
-      let bestSku = '';
+      let latestMatch = null, bestSku = '';
       for (let i = records.length - 1; i >= 0; i--) {
         const r = records[i];
         if (normKey(r.desc) === k) {
@@ -1064,8 +1138,7 @@
           if (latestMatch && bestSku) break;
         }
       }
-      if (!latestMatch) return null;
-      return { ...latestMatch, sku: bestSku || latestMatch.sku };
+      return latestMatch ? { ...latestMatch, sku: bestSku || latestMatch.sku } : null;
     }
 
     function clearHint() {
@@ -1317,11 +1390,8 @@
         skuEl.value = code;
         autoFilledSku = false;
         const found = handleSkuCrossRef(true);
-        if (found && descEl.value.trim()) {
-          priceEl.focus();
-        } else {
-          descEl.focus();
-        }
+        if (found && descEl.value.trim()) priceEl.focus();
+        else descEl.focus();
       }
     }
 
@@ -1447,7 +1517,7 @@
     document.getElementById('photoFallbackBtn').onclick = openPhotoCapture;
 
     // =========================================================================
-    // טופס, ייצוא וייבוא ידני (תמיד מוסיף רשומה חדשה כדי לשמור היסטוריה)
+    // טופס, ייצוא וייבוא ידני
     // =========================================================================
     addForm.onsubmit = (e) => {
       e.preventDefault();
@@ -1486,11 +1556,11 @@
 
     document.getElementById('exportBtn').onclick = () => {
       if (!records.length) return;
-      const txt = serializeRecords(records);
-      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const csv = serializeCsv(records);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = DRIVE_FILE_NAME;
+      a.download = 'prices.csv';
       a.click();
       URL.revokeObjectURL(a.href);
     };
@@ -1505,7 +1575,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const parsed = parseTxtContent(reader.result);
+        const parsed = parseImportedFile(reader.result);
         if (!parsed.length) {
           alert('לא נמצאו רשומות תקינות בקובץ.');
           return;
@@ -1527,11 +1597,12 @@
     searchEl.oninput = render;
     updateAutocomplete();
     render();
+    updateSheetLink();
 
     if (hasValidToken()) {
-      initialDriveSync();
-    } else if (driveFileId) {
-      setDriveUI('warn', isDirty() ? 'יש שינויים מקומיים שלא סונכרנו' : 'לחץ לסנכרון עם Drive', 'סנכרן Drive');
+      initialSheetSync();
+    } else if (spreadsheetId) {
+      setDriveUI('warn', isDirty() ? 'יש שינויים מקומיים שלא סונכרנו' : 'לחץ לסנכרון עם Sheets', 'סנכרן Sheets');
     }
   </script>
 </body>

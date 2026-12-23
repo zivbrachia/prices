@@ -110,6 +110,18 @@
     .promo-toggle.active {
       background: #fef3c7; border-color: #f59e0b; color: #92400e;
     }
+    .promo-bundle {
+      display: none; flex-direction: column; gap: 6px;
+      padding: 10px; border-radius: 8px;
+      background: #fffbeb; border: 1px solid #fcd34d;
+    }
+    .promo-bundle.open { display: flex; }
+    .promo-bundle-row {
+      display: grid; grid-template-columns: 1fr auto 1.2fr; gap: 8px; align-items: center;
+    }
+    .promo-bundle-sep { font-size: 14px; font-weight: 700; color: #92400e; text-align: center; }
+    .promo-bundle-row input { padding: 10px; font-size: 15px; background: #fff; }
+    .promo-bundle-info { font-size: 12px; color: #92400e; font-weight: 600; }
 
     /* באנר הצלבת מוצר */
     .match-hint {
@@ -367,6 +379,15 @@
         <span>🏷️ המחיר ליחידה הוא דרך מבצע / הנחה</span>
       </label>
 
+      <div id="promoBundleBox" class="promo-bundle">
+        <div class="promo-bundle-row">
+          <input id="promoQty" type="number" inputmode="decimal" step="any" min="1" placeholder="כמות (למשל 5)">
+          <span class="promo-bundle-sep">ב-</span>
+          <input id="promoTotal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="מחיר כולל (₪)">
+        </div>
+        <div id="promoBundleInfo" class="promo-bundle-info">אופציונלי: למבצע כמות (למשל 5 ב-20 ₪) — יחשב אוטומטית מחיר ליחידה</div>
+      </div>
+
       <div class="actions">
         <button type="submit" id="submitBtn">שמור</button>
         <button type="button" id="cancelBtn" class="cancel-edit">ביטול</button>
@@ -486,14 +507,37 @@
     let currentHistoryKey = null;
     let activeLocFilter = 'ALL';
 
-    function parsePromoFlag(val) {
-      if (typeof val === 'boolean') return val;
-      const s = String(val || '').trim().toLowerCase();
-      return s === 'מבצע' || s === 'הנחה' || s === 'מבצע/הנחה' || s === 'promo' || s === '1' || s === 'true' || s === 'כן';
+    function parsePromoCell(val, explicitDetail = '') {
+      const detailClean = String(explicitDetail || '').trim();
+      if (typeof val === 'boolean') {
+        return { promo: val, promoDetail: val ? detailClean : '' };
+      }
+      const raw = String(val || '').trim();
+      const s = raw.toLowerCase();
+      if (!s || s === '0' || s === 'false' || s === 'לא') {
+        return { promo: false, promoDetail: '' };
+      }
+      if (s === 'מבצע' || s === 'הנחה' || s === 'מבצע/הנחה' || s === 'promo' || s === '1' || s === 'true' || s === 'כן') {
+        return { promo: true, promoDetail: detailClean };
+      }
+      return { promo: true, promoDetail: raw };
+    }
+
+    function parsePromoQtyTotal(detail) {
+      const m = String(detail || '').trim().match(/^(\d+(?:[.,]\d+)?)\s*ב[-\s]*(\d+(?:[.,]\d+)?)/);
+      if (!m) return { qty: '', total: '' };
+      return { qty: m[1].replace(',', '.'), total: m[2].replace(',', '.') };
+    }
+
+    function getPromoLabel(r, longDefault = false) {
+      if (!r || !r.promo) return '';
+      if (r.promoDetail) return r.promoDetail;
+      return longDefault ? 'מבצע/הנחה' : 'מבצע';
     }
 
     function normalizeRecord(r) {
       if (!r || typeof r !== 'object') return null;
+      const pInfo = parsePromoCell(r.promo, r.promoDetail);
       if ('sku' in r || 'desc' in r) {
         return {
           date: String(r.date || ''),
@@ -501,7 +545,8 @@
           desc: String(r.desc || ''),
           price: String(r.price ?? ''),
           location: String(r.location || ''),
-          promo: parsePromoFlag(r.promo),
+          promo: pInfo.promo,
+          promoDetail: pInfo.promoDetail,
           weight: String(r.weight ?? '').trim()
         };
       }
@@ -513,7 +558,8 @@
         desc: isCodeOnly ? '' : oldItem,
         price: String(r.price ?? ''),
         location: String(r.location || ''),
-        promo: parsePromoFlag(r.promo),
+        promo: pInfo.promo,
+        promoDetail: pInfo.promoDetail,
         weight: String(r.weight ?? '').trim()
       };
     }
@@ -564,6 +610,10 @@
     const clearWeightBtn = document.getElementById('clearWeightBtn');
     const promoEl = document.getElementById('promo');
     const promoToggle = document.getElementById('promoToggle');
+    const promoBundleBox = document.getElementById('promoBundleBox');
+    const promoQtyEl = document.getElementById('promoQty');
+    const promoTotalEl = document.getElementById('promoTotal');
+    const promoBundleInfo = document.getElementById('promoBundleInfo');
     const matchHintEl = document.getElementById('matchHint');
     const fileInput = document.getElementById('fileInput');
     const cameraFileInput = document.getElementById('cameraFileInput');
@@ -727,10 +777,35 @@
       }
     }
 
-    function syncPromoToggleStyle() {
-      promoToggle.classList.toggle('active', promoEl.checked);
+    function updatePromoBundleInfo(recalcPrice = false) {
+      const q = parseFloat(String(promoQtyEl.value || '').replace(',', '.'));
+      const t = parseFloat(String(promoTotalEl.value || '').replace(',', '.'));
+      if (!isNaN(q) && q > 0 && !isNaN(t) && t > 0) {
+        const unit = Math.round((t / q) * 100) / 100;
+        if (recalcPrice) {
+          priceEl.value = formatPrice(unit);
+          syncClearBtns();
+        }
+        promoBundleInfo.textContent = `✓ מחיר ליחידה: ${formatPrice(unit)} ₪ (${formatPrice(q)} ב-${formatPrice(t)} ₪)`;
+      } else {
+        promoBundleInfo.textContent = 'אופציונלי: למבצע כמות (למשל 5 ב-20 ₪) — יחשב אוטומטית מחיר ליחידה';
+      }
     }
+
+    function syncPromoToggleStyle() {
+      const active = promoEl.checked;
+      promoToggle.classList.toggle('active', active);
+      promoBundleBox.classList.toggle('open', active);
+      if (!active) {
+        promoQtyEl.value = '';
+        promoTotalEl.value = '';
+      }
+      updatePromoBundleInfo(false);
+    }
+
     promoEl.addEventListener('change', syncPromoToggleStyle);
+    promoQtyEl.addEventListener('input', () => updatePromoBundleInfo(true));
+    promoTotalEl.addEventListener('input', () => updatePromoBundleInfo(true));
 
     function parseDateMs(dateStr, fallbackOrder = 0) {
       const s = String(dateStr || '').trim();
@@ -825,7 +900,7 @@
           r.desc || '',
           isNaN(num) ? (r.price || '') : num,
           r.location || '',
-          r.promo ? 'מבצע' : '',
+          r.promo ? (r.promoDetail || 'מבצע') : '',
           (!isNaN(wNum) && wNum > 0) ? wNum : (r.weight || '')
         ];
       });
@@ -845,7 +920,7 @@
           desc: String(row[2] ?? '').trim(),
           price: String(row[3] ?? '').trim(),
           location: String(row[4] ?? '').trim(),
-          promo: parsePromoFlag(row[5]),
+          ...parsePromoCell(row[5]),
           weight: String(row[6] ?? '').trim()
         });
       });
@@ -860,7 +935,7 @@
     function serializeCsv(list) {
       const lines = [SHEET_HEADERS.map(csvEscape).join(',')];
       list.forEach(r => {
-        lines.push([r.date, r.sku, r.desc, r.price, r.location, r.promo ? 'מבצע' : '', r.weight || ''].map(csvEscape).join(','));
+        lines.push([r.date, r.sku, r.desc, r.price, r.location, r.promo ? (r.promoDetail || 'מבצע') : '', r.weight || ''].map(csvEscape).join(','));
       });
       return '\uFEFF' + lines.join('\n');
     }
@@ -901,7 +976,7 @@
             desc: parts[2] || '',
             price: parts[3] || '',
             location: parts[4] || '',
-            promo: parts.length >= 6 ? parsePromoFlag(parts[5]) : false,
+            ...(parts.length >= 6 ? parsePromoCell(parts[5]) : { promo: false, promoDetail: '' }),
             weight: parts.length >= 7 ? (parts[6] || '') : ''
           });
         } else if (parts.length >= 3) {
@@ -1027,7 +1102,7 @@
     }
 
     function mergeUnique(remoteList, localList) {
-      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? '1' : '0'}|${r.weight || ''}`;
+      const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? (r.promoDetail || '1') : '0'}|${r.weight || ''}`;
       const seen = new Set(remoteList.map(keyOf));
       const merged = [...remoteList];
       localList.forEach(r => {
@@ -1261,7 +1336,7 @@
           else if (p.delta > 0) deltaHtml = `<span class="delta up">+${formatPrice(p.delta)} ₪</span>`;
           else deltaHtml = `<span class="delta down">${formatPrice(p.delta)} ₪</span>`;
         }
-        const promoTag = p.promo ? `<span class="promo-badge">🏷️ מבצע</span>` : '';
+        const promoTag = p.promo ? `<span class="promo-badge">🏷️ ${escapeHtml(getPromoLabel(p))}</span>` : '';
         const rowDiv = document.createElement('div');
         rowDiv.className = 'hist-row';
         rowDiv.innerHTML = `
@@ -1360,7 +1435,7 @@
         }
         series.forEach(pt => {
           const id = dotMeta.length;
-          dotMeta.push({ loc, price: pt.numPrice, date: pt.date, color, promo: Boolean(pt.promo) });
+          dotMeta.push({ loc, price: pt.numPrice, date: pt.date, color, promo: Boolean(pt.promo), promoLabel: getPromoLabel(pt, true) });
           const x = pt.x.toFixed(1), y = pt.y.toFixed(1);
           const marker = pt.promo
             ? `<polygon points="${pt.x},${pt.y - 7.5} ${pt.x + 7.5},${pt.y} ${pt.x},${pt.y + 7.5} ${pt.x - 7.5},${pt.y}" fill="${color}" stroke="#f59e0b" stroke-width="2.2" />`
@@ -1381,13 +1456,13 @@
       `;
 
       const last = points[points.length - 1];
-      chartTooltip.textContent = `אחרון: ${formatPrice(last.numPrice)} ₪${last.promo ? ' (🏷️ מבצע)' : ''} · ${last.location || 'ללא מיקום'} (${last.date})`;
+      chartTooltip.textContent = `אחרון: ${formatPrice(last.numPrice)} ₪${last.promo ? ` (🏷️ ${getPromoLabel(last)})` : ''} · ${last.location || 'ללא מיקום'} (${last.date})`;
 
       chartContainer.querySelectorAll('.chart-pt').forEach(el => {
         el.addEventListener('click', () => {
           const info = dotMeta[Number(el.dataset.pt)];
           if (!info) return;
-          const promoTxt = info.promo ? ' · 🏷️ מבצע/הנחה' : '';
+          const promoTxt = info.promo ? ` · 🏷️ ${escapeHtml(info.promoLabel)}` : '';
           chartTooltip.innerHTML = `<span style="color:${info.color}">${info.promo ? '◆' : '●'}</span> ${formatPrice(info.price)} ₪${promoTxt} · ${escapeHtml(info.loc)} · ${escapeHtml(info.date)}`;
         });
       });
@@ -1438,7 +1513,7 @@
       const cheapest = hist.length
         ? hist.reduce((min, p) => p.numPrice < min.numPrice ? p : min, hist[0])
         : null;
-      const lastPromoTxt = match.promo ? ' (🏷️ מבצע)' : '';
+      const lastPromoTxt = match.promo ? ` (🏷️ ${escapeHtml(getPromoLabel(match))})` : '';
       const cheapestTxt = (cheapest && hist.length > 1)
         ? ` · הכי זול: ${formatPrice(cheapest.numPrice)} ₪${cheapest.promo ? ' 🏷️' : ''} (${escapeHtml(cheapest.location)})`
         : '';
@@ -1775,6 +1850,9 @@
       weightEl.value = r.weight || '';
       syncClearBtns();
       promoEl.checked = Boolean(r.promo);
+      const parsedBundle = parsePromoQtyTotal(r.promoDetail);
+      promoQtyEl.value = parsedBundle.qty;
+      promoTotalEl.value = parsedBundle.total;
       syncPromoToggleStyle();
       clearHint();
       formCard.classList.add('editing');
@@ -1818,7 +1896,7 @@
 
       const matchesQuery = (r) => {
         if (!q) return true;
-        const promoKeywords = r.promo ? 'מבצע הנחה promo' : '';
+        const promoKeywords = r.promo ? `מבצע הנחה promo ${r.promoDetail || ''}` : '';
         return `${r.sku} ${r.desc} ${r.location} ${r.date} ${r.price} ${promoKeywords}`.toLowerCase().includes(q);
       };
 
@@ -1859,7 +1937,7 @@
         div.className = 'item-row';
         const titleText = g.groupDesc || g.groupSku || '(ללא תיאור)';
         const skuHtml = g.groupSku ? `<span class="sku-badge">מק"ט: ${escapeHtml(g.groupSku)}</span>` : '';
-        const promoHtml = r.promo ? `<span class="promo-badge">🏷️ מבצע/הנחה</span>` : '';
+        const promoHtml = r.promo ? `<span class="promo-badge">🏷️ ${escapeHtml(getPromoLabel(r, true))}</span>` : '';
         const histHtml = g.count > 1 ? `<span class="hist-badge">${g.count} מדידות</span>` : '';
         const badgesHtml = (skuHtml || promoHtml || histHtml)
           ? `<div class="badges">${promoHtml}${skuHtml}${histHtml}</div>`
@@ -2151,6 +2229,14 @@
       const location = cleanField(locationEl.value);
       const weight = cleanField(weightEl.value);
       const promo = promoEl.checked;
+      let promoDetail = '';
+      if (promo) {
+        const pq = parseFloat(String(promoQtyEl.value || '').replace(',', '.'));
+        const pt = parseFloat(String(promoTotalEl.value || '').replace(',', '.'));
+        if (!isNaN(pq) && pq > 0 && !isNaN(pt) && pt > 0) {
+          promoDetail = `${formatPrice(pq)} ב-${formatPrice(pt)} ₪`;
+        }
+      }
 
       saveLastLocation(location);
 
@@ -2163,17 +2249,20 @@
           price,
           location,
           promo,
+          promoDetail,
           weight
         };
         exitEditMode(true);
         showToast('✓ הרשומה עודכנה');
       } else {
-        records.push({ date: getToday(), sku, desc, price, location, promo, weight });
+        records.push({ date: getToday(), sku, desc, price, location, promo, promoDetail, weight });
         skuEl.value = '';
         descEl.value = '';
         priceEl.value = '';
         weightEl.value = '';
         promoEl.checked = false;
+        promoQtyEl.value = '';
+        promoTotalEl.value = '';
         // משאירים את המיקום האחרון כברירת מחדל לקנייה הבאה
         locationEl.value = location;
         syncClearBtns();

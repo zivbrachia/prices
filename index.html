@@ -44,7 +44,7 @@
     form { display: flex; flex-direction: column; gap: 10px; }
     .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
     .input-with-btn { display: flex; gap: 6px; align-items: stretch; }
-    .input-with-btn input { flex: 1; min-width: 0; }
+    .input-with-btn input, .input-with-btn > .ac-wrap { flex: 1; min-width: 0; }
     .actions { display: flex; gap: 8px; }
     input, button { font-size: 16px; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; width: 100%; }
     input:focus { outline: 2px solid #2563eb; border-color: transparent; }
@@ -201,7 +201,7 @@
       font-size: 16px; border-radius: 8px; flex-shrink: 0;
     }
     .stats-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px;
     }
     .stat-box {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
@@ -268,19 +268,26 @@
   <div class="card" id="formCard">
     <form id="addForm">
       <div class="input-with-btn">
-        <input id="sku" list="skuList" placeholder="מק&quot;ט / ברקוד (אופציונלי)" autocomplete="off">
+        <div class="ac-wrap">
+          <input id="sku" class="has-clear" list="skuList" placeholder="מק&quot;ט / ברקוד (אופציונלי)" autocomplete="off">
+          <button type="button" id="clearSkuBtn" class="clear-input-btn" title="נקה מק&quot;ט">✕</button>
+        </div>
         <button type="button" id="scanItemBtn" class="scan-btn" title="סרוק ברקוד להוספה">📷</button>
       </div>
 
       <div class="ac-wrap">
-        <input id="desc" placeholder="תיאור / שם מוצר" required autocomplete="off">
+        <input id="desc" class="has-clear" placeholder="תיאור / שם מוצר" required autocomplete="off">
+        <button type="button" id="clearDescBtn" class="clear-input-btn" title="נקה תיאור">✕</button>
         <div id="descAcList" class="ac-list"></div>
       </div>
 
       <div id="matchHint" class="match-hint"></div>
 
       <div class="row">
-        <input id="price" type="number" inputmode="decimal" step="0.01" placeholder="מחיר ליחידה (₪)" required>
+        <div class="ac-wrap">
+          <input id="price" class="has-clear" type="number" inputmode="decimal" step="0.01" placeholder="מחיר ליחידה (₪)" required>
+          <button type="button" id="clearPriceBtn" class="clear-input-btn" title="נקה מחיר">✕</button>
+        </div>
         <div class="ac-wrap">
           <input id="location" class="has-clear" placeholder="מיקום / חנות" required autocomplete="off">
           <button type="button" id="clearLocBtn" class="clear-input-btn" title="נקה מיקום">✕</button>
@@ -452,9 +459,12 @@
     const searchEl = document.getElementById('search');
     const countEl = document.getElementById('count');
     const skuEl = document.getElementById('sku');
+    const clearSkuBtn = document.getElementById('clearSkuBtn');
     const descEl = document.getElementById('desc');
+    const clearDescBtn = document.getElementById('clearDescBtn');
     const descAcList = document.getElementById('descAcList');
     const priceEl = document.getElementById('price');
+    const clearPriceBtn = document.getElementById('clearPriceBtn');
     const locationEl = document.getElementById('location');
     const clearLocBtn = document.getElementById('clearLocBtn');
     const locAcList = document.getElementById('locAcList');
@@ -514,7 +524,10 @@
       try { localStorage.setItem(LAST_LOC_KEY, clean); } catch (e) {}
     }
 
-    function syncClearLocBtn() {
+    function syncClearBtns() {
+      clearSkuBtn.classList.toggle('visible', skuEl.value.length > 0);
+      clearDescBtn.classList.toggle('visible', descEl.value.length > 0);
+      clearPriceBtn.classList.toggle('visible', priceEl.value.length > 0);
       clearLocBtn.classList.toggle('visible', locationEl.value.length > 0);
     }
 
@@ -522,16 +535,44 @@
       if (force || !locationEl.value.trim()) {
         locationEl.value = getLastLocation();
       }
-      syncClearLocBtn();
+      syncClearBtns();
     }
+
+    clearSkuBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      skuEl.value = '';
+      autoFilledSku = false;
+      handleSkuCrossRef(false);
+      syncClearBtns();
+      skuEl.focus();
+    });
+
+    clearDescBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      descEl.value = '';
+      autoFilledDesc = false;
+      handleDescCrossRef();
+      syncClearBtns();
+      descEl.focus();
+      renderDescDropdown();
+    });
+
+    clearPriceBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      priceEl.value = '';
+      syncClearBtns();
+      priceEl.focus();
+    });
 
     clearLocBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       locationEl.value = '';
-      syncClearLocBtn();
+      syncClearBtns();
       locationEl.focus();
       renderLocationDropdown();
     });
+
+    priceEl.addEventListener('input', syncClearBtns);
 
     function updateSheetLink() {
       if (spreadsheetId) {
@@ -1008,7 +1049,6 @@
 
       const cheapest = visiblePoints.reduce((min, p) => p.numPrice < min.numPrice ? p : min, visiblePoints[0]);
       const latest = visiblePoints[visiblePoints.length - 1];
-      const avg = visiblePoints.reduce((sum, p) => sum + p.numPrice, 0) / visiblePoints.length;
 
       histStats.innerHTML = `
         <div class="stat-box best">
@@ -1020,11 +1060,6 @@
           <div class="stat-label">מחיר אחרון</div>
           <div class="stat-val">${formatPrice(latest.numPrice)} ₪</div>
           <div class="stat-sub">${latest.promo ? '🏷️ ' : ''}${escapeHtml(latest.date)}</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">ממוצע</div>
-          <div class="stat-val">${formatPrice(avg)} ₪</div>
-          <div class="stat-sub">${visiblePoints.length} רשומות</div>
         </div>
       `;
 
@@ -1299,7 +1334,7 @@
       }
     }
 
-    skuEl.addEventListener('input', () => { autoFilledSku = false; handleSkuCrossRef(false); });
+    skuEl.addEventListener('input', () => { autoFilledSku = false; handleSkuCrossRef(false); syncClearBtns(); });
 
     // =========================================================================
     // השלמה אוטומטית חיה לתיאור מוצר (מסננת עם כל הקלדה)
@@ -1354,6 +1389,7 @@
     descEl.addEventListener('focus', renderDescDropdown);
     descEl.addEventListener('input', () => {
       handleDescCrossRef();
+      syncClearBtns();
       renderDescDropdown();
     });
     descEl.addEventListener('blur', () => setTimeout(() => descAcList.classList.remove('open'), 150));
@@ -1364,6 +1400,7 @@
       descEl.value = item.dataset.val;
       descAcList.classList.remove('open');
       handleDescCrossRef();
+      syncClearBtns();
       priceEl.focus();
     });
 
@@ -1404,7 +1441,7 @@
 
     locationEl.addEventListener('focus', renderLocationDropdown);
     locationEl.addEventListener('input', () => {
-      syncClearLocBtn();
+      syncClearBtns();
       renderLocationDropdown();
     });
     locationEl.addEventListener('blur', () => setTimeout(() => locAcList.classList.remove('open'), 150));
@@ -1414,7 +1451,7 @@
       e.preventDefault();
       locationEl.value = item.dataset.val;
       saveLastLocation(locationEl.value);
-      syncClearLocBtn();
+      syncClearBtns();
       locAcList.classList.remove('open');
     });
 
@@ -1447,7 +1484,7 @@
       descEl.value = r.desc || '';
       priceEl.value = r.price || '';
       locationEl.value = r.location || '';
-      syncClearLocBtn();
+      syncClearBtns();
       promoEl.checked = Boolean(r.promo);
       syncPromoToggleStyle();
       clearHint();
@@ -1592,6 +1629,7 @@
         skuEl.value = code;
         autoFilledSku = false;
         const found = handleSkuCrossRef(true);
+        syncClearBtns();
         if (found && descEl.value.trim()) priceEl.focus();
         else descEl.focus();
       }
@@ -1749,7 +1787,7 @@
         promoEl.checked = false;
         // משאירים את המיקום האחרון כברירת מחדל לקנייה הבאה
         locationEl.value = location;
-        syncClearLocBtn();
+        syncClearBtns();
         syncPromoToggleStyle();
         autoFilledDesc = false;
         autoFilledSku = false;

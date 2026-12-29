@@ -3,16 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>רוח רפאים | Ghost Racer Pro</title>
+    <title>רוח רפאים | Ghost Racer Pro - מפה חינמית 100%</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Leaflet CSS & JS (Out-of-the-box clean Google-Maps-like street map) -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet 1.9.4 CSS (No strict SRI hash to avoid CDN mismatch blocks) -->
+    <link id="leafletCssMain" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 
-    <!-- Google Fonts: Heebo & Chakra Petch for Telemetry Numbers -->
+    <!-- Leaflet 1.9.4 JS with automatic CDNJS fallback -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        if (typeof window.L === 'undefined') {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
+        }
+    </script>
+
+    <!-- Google Fonts: Heebo & Chakra Petch for Racing Telemetry -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet">
@@ -23,7 +31,7 @@
     <style>
         :root {
             --bg-dark: #090d16;
-            --panel-bg: rgba(15, 23, 42, 0.88);
+            --panel-bg: rgba(15, 23, 42, 0.90);
             --car-red: #ef4444;
         }
 
@@ -45,27 +53,49 @@
         .glass-card {
             background: var(--panel-bg);
             backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
         }
 
-        /* Clean Map Container Styling */
-        #mapContainer, #googleMapContainer {
+        /* CRITICAL ANTI-GRAY-BOX MAP SIZING */
+        #map-container {
+            min-height: 430px;
+            height: 56vh;
+            width: 100%;
+            position: relative;
+            background-color: #1e293b;
+            overflow: hidden;
+        }
+
+        #map {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
             z-index: 1;
         }
 
-        /* Custom Leaflet Marker Reset */
+        /* Prevent Tailwind img reset from breaking Leaflet 256x256 tiles */
+        .leaflet-container img.leaflet-tile {
+            max-width: none !important;
+            max-height: none !important;
+        }
+
+        .leaflet-container {
+            font-family: 'Heebo', sans-serif;
+            background: #e2e8f0;
+        }
+
+        /* Custom Marker Resets */
         .car-div-icon, .badge-div-icon {
             background: transparent !important;
             border: none !important;
         }
 
-        /* Smooth pulse for active recording */
+        /* Smooth recording pulse */
         @keyframes recPulse {
             0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.35; transform: scale(0.88); }
+            50% { opacity: 0.35; transform: scale(0.86); }
         }
         .animate-rec {
             animation: recPulse 1.1s infinite ease-in-out;
@@ -90,7 +120,7 @@
     <!-- Top Navigation & Status Header -->
     <header class="glass-card sticky top-0 z-40 border-b border-slate-800 px-3 sm:px-5 py-2.5">
         <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
-            <!-- Logo & Brand -->
+            <!-- Brand Logo -->
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg shadow-red-500/30 border border-red-400/40">
                     <i data-lucide="car" class="w-5 h-5 text-white"></i>
@@ -98,23 +128,23 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-lg sm:text-xl font-black tracking-tight text-white leading-none">רוח רפאים</h1>
-                        <span class="text-[11px] font-telemetry font-bold px-2 py-0.5 rounded-md bg-red-500/20 text-red-400 border border-red-500/30">GHOST RACER PRO</span>
+                        <span class="text-[11px] font-telemetry font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">100% FREE MAP</span>
                     </div>
-                    <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">הקלטת מסלול בקצב גבוה ותחרות חיה שנייה-אחר-שנייה</p>
+                    <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">הקלטת מסלול בקצב גבוה ותחרות חיה מול עצמך — ללא מפתח API</p>
                 </div>
             </div>
 
-            <!-- Controls Bar: Mode Switch, Sampling Rate, Sound, Google Maps Settings -->
+            <!-- Controls Bar: Mode Switch, Sampling Rate, Sound Toggle -->
             <div class="flex items-center gap-2 flex-wrap">
                 <!-- Mode Switcher -->
                 <div class="bg-slate-950/90 p-1 rounded-xl border border-slate-800 flex items-center">
                     <button id="btnModeSim" onclick="switchMode('sim')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-red-600 text-white shadow">
                         <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
-                        <span>מצב סימולציה</span>
+                        <span>מצב סימולציה (דמו)</span>
                     </button>
                     <button id="btnModeGps" onclick="switchMode('gps')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
                         <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
-                        <span>GPS אמיתי</span>
+                        <span>GPS אמיתי (נסיעה)</span>
                     </button>
                 </div>
 
@@ -130,15 +160,10 @@
                     </select>
                 </div>
 
-                <!-- Sound Toggle -->
-                <button id="btnSoundToggle" onclick="toggleAudio()" class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-emerald-400 hover:bg-slate-800 transition-colors" title="כיבוי / הדלקת צלילי מרוץ">
-                    <i id="iconSound" data-lucide="volume-2" class="w-4 h-4"></i>
-                </button>
-
-                <!-- Map Engine / Google Maps API Key Modal Button -->
-                <button onclick="openMapSettingsModal()" class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition-colors flex items-center gap-1.5 text-xs font-bold" title="הגדרות מפה / מפתח Google Maps">
-                    <i data-lucide="map-pinned" class="w-4 h-4 text-sky-400"></i>
-                    <span class="hidden md:inline">הגדרות מפה</span>
+                <!-- Prominent Sound Mute/Unmute Toggle -->
+                <button id="btnSoundToggle" onclick="toggleAudio()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-emerald-400 hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-xs font-bold">
+                    <span id="lblSoundEmoji">🔊</span>
+                    <span id="lblSoundText" class="hidden sm:inline">צלילים פעילים</span>
                 </button>
             </div>
         </div>
@@ -150,18 +175,18 @@
         <span id="toastMsg" class="text-slate-100"></span>
     </div>
 
-    <!-- Main Content Layout -->
+    <!-- Main Content Grid -->
     <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-        <!-- RIGHT / MAIN COLUMN (8 cols): Map, Telemetry HUD & Second-by-Second Comparison -->
+        <!-- RIGHT / MAIN COLUMN (8 cols): Telemetry HUD, Free Interactive Map & Second-by-Second Comparison -->
         <section class="lg:col-span-8 flex flex-col gap-4">
 
             <!-- TOP RACING TELEMETRY HUD -->
             <div id="hudHero" class="glass-card rounded-2xl p-3.5 sm:p-4 border border-slate-800 transition-all duration-300">
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-center">
 
-                    <!-- Primary Live Time Delta -->
-                    <div class="col-span-2 sm:col-span-2 bg-slate-950/80 rounded-xl p-3 border border-slate-800/90 flex flex-col justify-between">
+                    <!-- Primary Live Delta (Time + Distance) -->
+                    <div class="col-span-2 sm:col-span-2 bg-slate-950/85 rounded-xl p-3 border border-slate-800/90 flex flex-col justify-between">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-bold text-slate-400 flex items-center gap-1">
                                 <i data-lucide="zap" class="w-3.5 h-3.5 text-red-400"></i>
@@ -169,34 +194,36 @@
                             </span>
                             <span id="deltaStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">מוכן לזינוק</span>
                         </div>
-                        <div class="flex items-baseline justify-between mt-1">
+                        <div class="flex items-baseline justify-between mt-1" dir="ltr">
                             <div id="hudTimeDelta" class="text-3xl sm:text-4xl font-black font-telemetry text-slate-200">0.00s</div>
-                            <div id="hudDistDelta" class="text-sm sm:text-base font-bold font-telemetry text-slate-400">0.0 מ'</div>
+                            <div id="hudDistDelta" class="text-sm sm:text-base font-bold font-telemetry text-slate-400" dir="rtl">0.0 מ'</div>
                         </div>
                     </div>
 
                     <!-- Elapsed Time -->
-                    <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800/90 text-center">
+                    <div class="bg-slate-950/85 rounded-xl p-3 border border-slate-800/90 text-center">
                         <div class="text-[11px] text-slate-400 font-bold">זמן מרוץ</div>
                         <div id="hudElapsed" class="text-xl sm:text-2xl font-black font-telemetry text-white mt-1">00:00.00</div>
                         <div id="hudTargetTime" class="text-[10px] font-telemetry text-slate-500 mt-0.5">שיא: --:--</div>
                     </div>
 
                     <!-- Current Speed vs Ghost Speed -->
-                    <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800/90 text-center">
+                    <div class="bg-slate-950/85 rounded-xl p-3 border border-slate-800/90 text-center">
                         <div class="text-[11px] text-slate-400 font-bold">מהירות (קמ"ש)</div>
                         <div class="flex items-baseline justify-center gap-1.5 mt-1">
                             <span id="hudMySpeed" class="text-xl sm:text-2xl font-black font-telemetry text-red-400">0</span>
                             <span class="text-xs text-slate-500">/</span>
-                            <span id="hudGhostSpeed" class="text-sm font-bold font-telemetry text-red-300/60" title="מהירות האוטו המוקלט באותה שנייה">0</span>
+                            <span id="hudGhostSpeed" class="text-sm font-bold font-telemetry text-red-300/60" title="מהירות האוטו המוקלט">0</span>
                         </div>
-                        <div class="text-[10px] text-slate-500 mt-0.5">עכשיו מול מוקלט</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">עכשיו / מוקלט</div>
                     </div>
 
-                    <!-- Distance & Remaining -->
-                    <div class="col-span-2 sm:col-span-1 bg-slate-950/80 rounded-xl p-3 border border-slate-800/90 text-center">
+                    <!-- Distance Covered -->
+                    <div class="col-span-2 sm:col-span-1 bg-slate-950/85 rounded-xl p-3 border border-slate-800/90 text-center">
                         <div class="text-[11px] text-slate-400 font-bold">מרחק שעברת</div>
-                        <div class="text-xl sm:text-2xl font-black font-telemetry text-white mt-1"><span id="hudDistCovered">0</span><span class="text-xs font-sans text-slate-400 mr-0.5">מ'</span></div>
+                        <div class="text-xl sm:text-2xl font-black font-telemetry text-white mt-1">
+                            <span id="hudDistCovered">0</span><span class="text-xs font-sans text-slate-400 mr-0.5">מ'</span>
+                        </div>
                         <div id="hudDistRemaining" class="text-[10px] font-telemetry text-slate-500 mt-0.5">נותר: 0 מ'</div>
                     </div>
                 </div>
@@ -205,85 +232,109 @@
                 <div class="grid grid-cols-3 gap-2 mt-3">
                     <div id="sectorBadge1" class="bg-slate-950/60 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-xs">
                         <span class="font-bold text-slate-400">סקטור 1</span>
-                        <span id="sectorVal1" class="font-telemetry font-bold text-slate-500">--</span>
+                        <span id="sectorVal1" class="font-telemetry font-bold text-slate-500" dir="ltr">--</span>
                     </div>
                     <div id="sectorBadge2" class="bg-slate-950/60 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-xs">
                         <span class="font-bold text-slate-400">סקטור 2</span>
-                        <span id="sectorVal2" class="font-telemetry font-bold text-slate-500">--</span>
+                        <span id="sectorVal2" class="font-telemetry font-bold text-slate-500" dir="ltr">--</span>
                     </div>
                     <div id="sectorBadge3" class="bg-slate-950/60 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between text-xs">
-                        <span class="font-bold text-slate-400">סקטור 3 (סיום)</span>
-                        <span id="sectorVal3" class="font-telemetry font-bold text-slate-500">--</span>
+                        <span class="font-bold text-slate-400">סקטור 3</span>
+                        <span id="sectorVal3" class="font-telemetry font-bold text-slate-500" dir="ltr">--</span>
                     </div>
                 </div>
             </div>
 
-            <!-- STREET MAP CONTAINER (Google-Maps-style Street View + Red Cars & Start/Finish) -->
+            <!-- 100% FREE STREET MAP CARD (NEVER GRAY) -->
             <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden flex flex-col relative">
-                <!-- Map Header Legend -->
-                <div class="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-2.5">
+                <!-- Map Header Bar & Visual Legend -->
+                <div class="px-3.5 py-2.5 bg-slate-950/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2">
                         <span id="runStatePill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">
                             <span class="w-2 h-2 rounded-full bg-slate-400"></span>
                             ממתין
                         </span>
-                        <span id="lblActiveTrack" class="font-bold text-white truncate max-w-[200px] sm:max-w-xs">טוען מסלול...</span>
+                        <span id="lblActiveTrack" class="font-bold text-white truncate max-w-[190px] sm:max-w-xs">טוען מסלול...</span>
+                        <!-- Live GPS Status Pill (Shown in Real GPS Mode) -->
+                        <span id="gpsAccuracyPill" class="hidden items-center gap-1 px-2 py-0.5 rounded-full bg-sky-950 border border-sky-500/40 text-sky-300 font-telemetry text-[11px]">
+                            GPS: ממתין...
+                        </span>
                     </div>
 
-                    <!-- Visual Legend matching user vision -->
+                    <!-- Exact User Legend: Red Car, Semi-Transparent Red Ghost, S & F -->
                     <div class="flex items-center gap-3 text-[11px] font-medium text-slate-300 flex-wrap">
                         <span class="flex items-center gap-1.5">
                             <span class="w-3 h-3 rounded-full bg-red-500 shadow shadow-red-500 inline-block"></span>
                             אוטו נוכחי (אדום)
                         </span>
                         <span class="flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-red-500/40 border border-red-400/60 inline-block"></span>
-                            אוטו מוקלט (אדום שקוף)
+                            <span class="w-3 h-3 rounded-full bg-red-500/40 border border-dashed border-red-300 inline-block"></span>
+                            מוקלט (אדום שקוף)
                         </span>
                         <span class="flex items-center gap-1">
-                            <span class="px-1.5 py-0.2 bg-emerald-600 text-white rounded text-[10px] font-bold">S</span> התחלה
+                            <span class="px-1.5 py-0.2 bg-emerald-500 text-slate-950 rounded text-[10px] font-black">S</span> התחלה
                         </span>
                         <span class="flex items-center gap-1">
-                            <span class="px-1.5 py-0.2 bg-slate-100 text-slate-950 rounded text-[10px] font-bold">F</span> סיום
+                            <span class="px-1.5 py-0.2 bg-white text-slate-950 border border-red-500 rounded text-[10px] font-black">F</span> סיום
                         </span>
                     </div>
                 </div>
 
-                <!-- Map Viewport -->
-                <div class="relative w-full h-[380px] sm:h-[450px] bg-slate-900">
-                    <div id="mapContainer"></div>
-                    <div id="googleMapContainer" class="hidden"></div>
+                <!-- Map Viewport Container with Explicit Dimensions & ResizeObserver -->
+                <div id="map-container">
+                    <div id="map"></div>
 
-                    <!-- 3-2-1-GO Countdown Overlay -->
-                    <div id="countdownOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none">
-                        <div id="countdownNumber" class="text-7xl sm:text-8xl font-black font-telemetry text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.8)]">3</div>
-                        <div class="text-sm font-bold text-slate-200 mt-2">מתכוננים לזינוק מקו ההתחלה...</div>
+                    <!-- TOP-RIGHT MAP CONTROLS: Free Tile Switcher & Camera Follow Toggle -->
+                    <div class="absolute top-3 right-3 z-20 flex flex-wrap items-center gap-2">
+                        <div class="glass-card rounded-xl px-2.5 py-1.5 border border-slate-700/90 flex items-center gap-1.5 shadow-lg">
+                            <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-400"></i>
+                            <select id="mapStyleSelect" onchange="switchFreeTileStyle(this.value, true)" class="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer">
+                                <option value="voyager" class="bg-slate-900 text-white">מפת רחובות (בהירה)</option>
+                                <option value="osm" class="bg-slate-900 text-white">רחובות בעברית (OSM)</option>
+                                <option value="dark" class="bg-slate-900 text-white">מרוץ כהה</option>
+                                <option value="satellite" class="bg-slate-900 text-white">תצלום לוויין</option>
+                            </select>
+                        </div>
+
+                        <button id="btnFollowCam" onclick="toggleFollowCamera()" class="glass-card rounded-xl px-2.5 py-1.5 border border-slate-700/90 text-xs font-bold text-slate-200 hover:text-white flex items-center gap-1.5 shadow-lg transition-colors">
+                            <i data-lucide="navigation-2" class="w-3.5 h-3.5 text-red-400"></i>
+                            <span id="lblFollowCam">תצוגת מסלול מלאה</span>
+                        </button>
                     </div>
 
-                    <!-- Map Recenter Floating Button -->
-                    <button onclick="recenterMap()" class="absolute top-3 left-3 z-20 glass-card hover:bg-slate-800 text-white p-2.5 rounded-xl border border-slate-700 shadow-lg transition-colors" title="מרכז מפה על הרכב">
-                        <i data-lucide="locate-fixed" class="w-4 h-4 text-red-400"></i>
+                    <!-- TOP-LEFT RE-FIT FULL ROUTE BUTTON -->
+                    <button onclick="fitFullTrackBounds()" class="absolute top-3 left-3 z-20 glass-card hover:bg-slate-800 text-white p-2 rounded-xl border border-slate-700 shadow-lg transition-colors" title="הצג את כל המסלול על המפה">
+                        <i data-lucide="maximize-2" class="w-4 h-4 text-red-400"></i>
                     </button>
 
+                    <!-- 3-2-1-צא! Countdown Overlay -->
+                    <div id="countdownOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/65 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none">
+                        <div id="countdownNumber" class="text-7xl sm:text-8xl font-black font-telemetry text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.85)]">3</div>
+                        <div class="text-sm font-bold text-slate-200 mt-2">מתכוננים לזינוק מקו ההתחלה S...</div>
+                    </div>
+
                     <!-- Interactive Simulation Pace / Pedal Bar (Visible in Simulation Mode) -->
-                    <div id="simControlBar" class="absolute bottom-3 right-3 left-3 z-20 glass-card rounded-xl px-3.5 py-2.5 border border-slate-700/90 flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-bold text-red-400 flex items-center gap-1">
-                                <i data-lucide="gauge" class="w-4 h-4"></i>
-                                שליטת נהג בסימולציה:
+                    <div id="simControlBar" class="absolute bottom-3 right-3 left-12 z-20 glass-card rounded-xl px-3 py-2 border border-slate-700/90 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-bold text-red-400 flex items-center gap-1 ml-1">
+                                <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                                נהיגת דמו:
                             </span>
-                            <button onmousedown="setPedalBoost(1.18)" onmouseup="setPedalBoost(1.0)" ontouchstart="setPedalBoost(1.18)" ontouchend="setPedalBoost(1.0)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs shadow transition-all select-none">
-                                גז / האצה +
+                            <button onmousedown="setPedalBoost(1.20)" onmouseup="setPedalBoost(1.0)" onmouseleave="setPedalBoost(1.0)" ontouchstart="setPedalBoost(1.20)" ontouchend="setPedalBoost(1.0)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs shadow transition-all select-none">
+                                גז +
                             </button>
-                            <button onmousedown="setPedalBoost(0.80)" onmouseup="setPedalBoost(1.0)" ontouchstart="setPedalBoost(0.80)" ontouchend="setPedalBoost(1.0)" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 active:scale-95 text-white font-bold text-xs shadow transition-all select-none">
+                            <button onmousedown="setPedalBoost(0.78)" onmouseup="setPedalBoost(1.0)" onmouseleave="setPedalBoost(1.0)" ontouchstart="setPedalBoost(0.78)" ontouchend="setPedalBoost(1.0)" class="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 active:scale-95 text-white font-bold text-xs shadow transition-all select-none">
                                 בלימה -
+                            </button>
+                            <button onclick="resetSimAutoPace()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition-all select-none">
+                                אוטומטי
                             </button>
                         </div>
 
-                        <div class="flex items-center gap-2 flex-1 min-w-[170px] max-w-xs">
-                            <span class="text-[11px] text-slate-300 whitespace-nowrap">קצב נסיעה:</span>
+                        <div class="flex items-center gap-2 flex-1 min-w-[155px] max-w-xs">
+                            <span class="text-[11px] text-slate-300 whitespace-nowrap">קצב:</span>
                             <input type="range" id="simPaceSlider" min="85" max="120" value="103" oninput="updatePaceLabel(this.value)" class="w-full accent-red-500 cursor-pointer">
-                            <span id="simPaceLabel" class="font-telemetry font-bold text-xs text-emerald-400 w-11 text-left">103%</span>
+                            <span id="simPaceLabel" class="font-telemetry font-bold text-xs text-emerald-400 w-10 text-left">103%</span>
                         </div>
                     </div>
                 </div>
@@ -304,9 +355,9 @@
                     <div>
                         <h2 class="text-sm font-black text-white flex items-center gap-2">
                             <i data-lucide="list-ordered" class="w-4 h-4 text-red-400"></i>
-                            השוואת מרוץ שנייה-אחר-שנייה (בהנחת זינוק מאותה נקודת התחלה S)
+                            השוואה חיה שנייה-אחר-שנייה (בהנחת זינוק מאותה נקודת התחלה S)
                         </h2>
-                        <p class="text-xs text-slate-400">כל שנייה עגולה מתעדת מה היה בהקלטה הקודמת לעומת הביצוע שלך עכשיו</p>
+                        <p class="text-xs text-slate-400">כל שנייה עגולה משווה בין המרחק והמהירות של ההקלטה הקודמת לבין הנסיעה שלך עכשיו</p>
                     </div>
                     <span id="secRowsCount" class="text-xs font-telemetry bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-slate-300">0 שניות</span>
                 </div>
@@ -325,7 +376,7 @@
                         <tbody id="secComparisonBody" class="divide-y divide-slate-800/60 font-telemetry">
                             <tr>
                                 <td colspan="5" class="py-8 text-center font-sans text-slate-500">
-                                    לחץ על "התחל מרוץ מול ההקלטה" כדי לראות השוואה חיה בכל שנייה!
+                                    לחץ על "התחל מרוץ מול הקלטה" כדי לראות השוואה חיה בכל שנייה!
                                 </td>
                             </tr>
                         </tbody>
@@ -335,60 +386,60 @@
 
         </section>
 
-        <!-- LEFT SIDEBAR COLUMN (4 cols): Race Controls, Live Storage Monitor & Track Manager -->
+        <!-- LEFT SIDEBAR COLUMN (4 cols): Race Controls, Live Storage Monitor & Saved Tracks -->
         <aside class="lg:col-span-4 flex flex-col gap-4">
 
             <!-- RACE & RECORDING CONTROL DECK -->
             <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-col gap-3">
                 <h2 class="text-sm font-black text-white flex items-center gap-2">
                     <i data-lucide="flag" class="w-4 h-4 text-red-500"></i>
-                    בקרת מרוץ והקלטה
+                    בקרת מרוץ והקלטת מסלול
                 </h2>
 
                 <!-- Start / Stop Ghost Race -->
                 <button id="btnRaceToggle" onclick="handleRaceButton()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-l from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white font-black text-base shadow-lg shadow-red-600/25 transition-all flex items-center justify-center gap-2 active:scale-[0.99]">
                     <i data-lucide="play" class="w-5 h-5 fill-current"></i>
-                    <span id="btnRaceToggleText">התחל מרוץ מול ההקלטה</span>
+                    <span id="btnRaceToggleText">התחל מרוץ מול הקלטה</span>
                 </button>
 
                 <!-- Record New Route -->
                 <button id="btnRecordToggle" onclick="handleRecordButton()" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm border border-slate-700 transition-all flex items-center justify-center gap-2 active:scale-[0.99]">
                     <span id="recordDot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
-                    <span id="btnRecordToggleText">הקלט מסלול נסיעה חדש</span>
+                    <span id="btnRecordToggleText">הקלט מסלול חדש</span>
                 </button>
 
-                <!-- Auto-Start GPS Checkbox -->
+                <!-- Auto-Start/Finish GPS Gate Checkbox -->
                 <label class="flex items-center justify-between bg-slate-950/70 border border-slate-800/90 rounded-xl px-3 py-2 cursor-pointer text-xs">
                     <span class="text-slate-300 font-medium">זינוק וסיום אוטומטיים בקרבת S / F (15 מ')</span>
                     <input type="checkbox" id="chkAutoGate" checked class="accent-red-500 w-4 h-4 rounded">
                 </label>
 
-                <!-- Save New Recording Form (Shown right after stopping recording) -->
+                <!-- Save New Recording Form -->
                 <div id="saveRecPanel" class="hidden bg-slate-950 border border-red-500/50 rounded-xl p-3 flex flex-col gap-2.5">
-                    <div class="text-xs font-bold text-red-400">שמירת מסלול חדש ב-IndexedDB:</div>
-                    <input id="inputTrackName" type="text" placeholder='למשל: "טבעון - כביש העמק"' class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500">
+                    <div class="text-xs font-bold text-red-400">שמירת מסלול חדש בדפדפן (IndexedDB):</div>
+                    <input id="inputTrackName" type="text" placeholder='למשל: "טבעון - עלייה הביתה"' class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-500">
                     <div class="flex gap-2">
                         <button onclick="confirmSaveRecording()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold text-xs py-2 rounded-lg transition-colors">שמור מסלול</button>
-                        <button onclick="cancelSaveRecording()" class="px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2 rounded-lg">מחק</button>
+                        <button onclick="cancelSaveRecording()" class="px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2 rounded-lg">ביטול</button>
                     </div>
                 </div>
             </div>
 
-            <!-- LIVE DATA & STORAGE TELEMETRY CARD (Answers user's question live!) -->
+            <!-- LIVE DATA & INDEXEDDB STORAGE MONITOR -->
             <div class="glass-card rounded-2xl p-4 border border-slate-800 flex flex-col gap-2.5">
                 <div class="flex items-center justify-between">
                     <h2 class="text-sm font-black text-white flex items-center gap-2">
                         <i data-lucide="database" class="w-4 h-4 text-sky-400"></i>
-                        מוניטור נתונים ואחסון
+                        מוניטור דגימה ואחסון מקומי
                     </h2>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                        IndexedDB מקומי
+                        IndexedDB
                     </span>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5">
-                        <div class="text-slate-400 text-[11px]">קצב ונפח לדקה</div>
+                        <div class="text-slate-400 text-[11px]">קצב ונפח מוערך</div>
                         <div id="statKbPerMin" class="font-telemetry font-bold text-sm text-sky-400 mt-0.5">~25.2 KB/דקה</div>
                     </div>
                     <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-2.5">
@@ -397,28 +448,27 @@
                     </div>
                 </div>
 
-                <p class="text-[11px] text-slate-400 leading-relaxed">
-                    כל נקודה נשמרת כמערך דחוס <code class="text-slate-300 font-telemetry">[זמן, רוחב, אורך, מהירות, מרחק, כיוון]</code> בתוך <strong class="text-slate-200">IndexedDB</strong> בדפדפן (ללא הגבלת ה-5MB של localStorage).
-                </p>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 bg-slate-950/50 rounded-lg px-2.5 py-1.5 border border-slate-800/60">
+                    <span>סה"כ מסלולים שמורים במכשיר:</span>
+                    <span id="statTotalDbUsage" class="font-telemetry font-bold text-slate-200">0 KB</span>
+                </div>
             </div>
 
-            <!-- SAVED TRACKS MANAGER + JSON IMPORT/EXPORT -->
+            <!-- SAVED TRACKS MANAGER + JSON EXPORT/IMPORT -->
             <div class="glass-card rounded-2xl p-4 border border-slate-800 flex-1 flex flex-col min-h-[270px]">
                 <div class="flex items-center justify-between gap-2 mb-3">
                     <h2 class="text-sm font-black text-white flex items-center gap-2">
                         <i data-lucide="route" class="w-4 h-4 text-red-400"></i>
                         מסלולים שמורים
                     </h2>
-                    <div class="flex items-center gap-1.5">
-                        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 border border-slate-700 transition-colors" title="ייבוא מסלול מקובץ JSON">
-                            <i data-lucide="upload" class="w-3 h-3"></i>
-                            ייבוא
-                            <input type="file" accept=".json" onchange="importTrackJson(event)" class="hidden">
-                        </label>
-                    </div>
+                    <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 border border-slate-700 transition-colors" title="ייבוא מסלול מקובץ JSON">
+                        <i data-lucide="upload" class="w-3 h-3"></i>
+                        ייבוא JSON
+                        <input type="file" accept=".json" onchange="importTrackJson(event)" class="hidden">
+                    </label>
                 </div>
 
-                <div id="tracksListContainer" class="flex flex-col gap-2.5 overflow-y-auto max-h-[340px] pl-1">
+                <div id="tracksListContainer" class="flex flex-col gap-2.5 overflow-y-auto max-h-[350px] pl-1">
                     <!-- Populated dynamically from IndexedDB -->
                 </div>
             </div>
@@ -429,7 +479,7 @@
     <!-- POST-RACE SUMMARY MODAL -->
     <div id="finishModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="glass-card border border-red-500/40 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
-            <div id="finishBadgeIcon" class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mb-3">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mb-3">
                 <i data-lucide="trophy" class="w-8 h-8 text-emerald-400"></i>
             </div>
             <h3 id="finishTitle" class="text-2xl font-black text-white">חצית את קו הסיום!</h3>
@@ -441,8 +491,8 @@
                     <div id="sumMyTime" class="text-xl font-black font-telemetry text-white mt-0.5">00:00.00</div>
                 </div>
                 <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
-                    <div class="text-[11px] text-slate-400">פער מול השיא</div>
-                    <div id="sumDelta" class="text-xl font-black font-telemetry text-emerald-400 mt-0.5">-0.00s</div>
+                    <div class="text-[11px] text-slate-400">פער מול ההקלטה</div>
+                    <div id="sumDelta" class="text-xl font-black font-telemetry text-emerald-400 mt-0.5" dir="ltr">-0.00s</div>
                 </div>
                 <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
                     <div class="text-[11px] text-slate-400">מהירות מרבית</div>
@@ -465,41 +515,21 @@
         </div>
     </div>
 
-    <!-- GOOGLE MAPS SETTINGS MODAL -->
-    <div id="mapSettingsModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="glass-card border border-slate-700 rounded-3xl max-w-md w-full p-6 text-right shadow-2xl">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-black text-white flex items-center gap-2">
-                    <i data-lucide="map" class="w-5 h-5 text-sky-400"></i>
-                    תצוגת מפה ומפתח Google Maps
-                </h3>
-                <button onclick="closeMapSettingsModal()" class="text-slate-400 hover:text-white">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed mb-4">
-                כברירת מחדל האפליקציה פועלת מיד עם מפת רחובות נקייה ומהירה ללא צורך בהגדרה. אם ברצונך להשתמש במנוע <strong>Google Maps JS API</strong> מקורי, הדבק כאן מפתח API משלך:
-            </p>
-            <label class="block text-xs font-bold text-slate-300 mb-1">Google Maps API Key (אופציונלי):</label>
-            <input id="inputGmapsKey" type="text" dir="ltr" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white font-mono mb-4 focus:outline-none focus:border-sky-400">
-
-            <div class="flex gap-2">
-                <button onclick="applyGoogleMapsKey()" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs transition-colors">
-                    שמור והחל מפה
-                </button>
-                <button onclick="resetToLeafletMap()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors">
-                    מפת ברירת מחדל
-                </button>
-            </div>
-        </div>
-    </div>
-
     <script>
-        lucide.createIcons();
+        /* =========================================================================
+           0. CLEANUP ANY LEFTOVER BROKEN GOOGLE MAPS KEYS ON STARTUP
+        ========================================================================= */
+        try {
+            localStorage.removeItem('gr_gmaps_key');
+            localStorage.removeItem('google_maps_api_key');
+            localStorage.removeItem('ghost_gmaps_key');
+        } catch (e) {}
+
+        if (window.lucide) lucide.createIcons();
 
         /* =========================================================================
            1. INDEXEDDB STORAGE ENGINE ('GhostRacerDB' -> store: 'tracks')
-           Compact sample tuple: [t_ms, lat, lng, speed_kmh, dist_m, heading_deg]
+           Compact sample tuple: [t_ms, lat, lng, speed_kmh, dist_m, bearing_deg]
         ========================================================================= */
         const DB_NAME = 'GhostRacerDB';
         const DB_VERSION = 1;
@@ -555,7 +585,7 @@
         }
 
         /* =========================================================================
-           2. WEB AUDIO API SYNTHESIZER (No external audio files required)
+           2. WEB AUDIO API RACING SYNTHESIZER
         ========================================================================= */
         let audioCtx = null;
         let soundOn = localStorage.getItem('gr_sound') !== '0';
@@ -593,20 +623,20 @@
         function sfxCountdownTick(isGo = false) {
             if (isGo) {
                 playBeep(880, 0.28, 'triangle', 0.18, 0);
-                playBeep(1174, 0.3, 'sine', 0.14, 0.05);
+                playBeep(1174, 0.30, 'sine', 0.14, 0.05);
             } else {
                 playBeep(440, 0.14, 'sine', 0.14, 0);
             }
         }
 
         function sfxOvertakePositive() {
-            playBeep(587, 0.1, 'triangle', 0.13, 0);
-            playBeep(880, 0.18, 'triangle', 0.15, 0.09);
+            playBeep(587, 0.10, 'triangle', 0.14, 0);
+            playBeep(880, 0.19, 'triangle', 0.16, 0.09);
         }
 
         function sfxOvertakenWarning() {
             playBeep(370, 0.12, 'sawtooth', 0.09, 0);
-            playBeep(277, 0.2, 'sawtooth', 0.1, 0.11);
+            playBeep(277, 0.20, 'sawtooth', 0.10, 0.11);
         }
 
         function sfxSectorSplit(ahead) {
@@ -621,7 +651,7 @@
                 playBeep(1046, 0.35, 'triangle', 0.18, 0.34);
             } else {
                 playBeep(440, 0.18, 'sine', 0.13, 0);
-                playBeep(349, 0.3, 'sine', 0.13, 0.18);
+                playBeep(349, 0.30, 'sine', 0.13, 0.18);
             }
         }
 
@@ -629,16 +659,19 @@
             soundOn = !soundOn;
             localStorage.setItem('gr_sound', soundOn ? '1' : '0');
             updateSoundUI();
-            if (soundOn) playBeep(740, 0.1);
-            showToast(soundOn ? 'צלילי מרוץ הופעלו' : 'צלילי מרוץ הושתקו');
+            if (soundOn) playBeep(740, 0.10);
+            showToast(soundOn ? '🔊 צלילי מרוץ הופעלו' : '🔇 צלילי מרוץ הושתקו');
         }
 
         function updateSoundUI() {
             const btn = document.getElementById('btnSoundToggle');
-            const icon = document.getElementById('iconSound');
-            icon.setAttribute('data-lucide', soundOn ? 'volume-2' : 'volume-x');
-            btn.className = `p-2 rounded-xl bg-slate-900 border border-slate-800 transition-colors ${soundOn ? 'text-emerald-400 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-300'}`;
-            lucide.createIcons();
+            const emoji = document.getElementById('lblSoundEmoji');
+            const txt = document.getElementById('lblSoundText');
+            emoji.textContent = soundOn ? '🔊' : '🔇';
+            txt.textContent = soundOn ? 'צלילים פעילים' : 'מושתק';
+            btn.className = soundOn
+                ? 'px-3 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-emerald-400 hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-xs font-bold'
+                : 'px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-1.5 text-xs font-bold';
         }
 
         /* =========================================================================
@@ -666,27 +699,26 @@
         }
 
         /* =========================================================================
-           4. REALISTIC DEMO TRACK IN KIRYAT TIV'ON (~1.42 km @ 10 Hz)
+           4. REALISTIC KIRYAT TIV'ON STREET CIRCUIT DEMO TRACK (32.723, 35.127)
         ========================================================================= */
         function buildTivonDemoTrack() {
-            // Winding road geometry along Kiryat Tiv'on hills (Alonim / HaEmek scenic route)
             const controlWaypoints = [
                 [32.7234, 35.1268],
                 [32.7225, 35.1282],
                 [32.7212, 35.1298],
                 [32.7196, 35.1306],
-                [32.7181, 35.1301], // Turn 1 braking zone
+                [32.7181, 35.1301],
                 [32.7169, 35.1287],
                 [32.7158, 35.1269],
-                [32.7149, 35.1250], // Fast sweeping straight
+                [32.7149, 35.1250],
                 [32.7139, 35.1230],
-                [32.7134, 35.1211], // Hairpin bend
+                [32.7134, 35.1211],
                 [32.7141, 35.1196],
                 [32.7155, 35.1188],
-                [32.7171, 35.1185]  // Finish sprint
+                [32.7171, 35.1185]
             ];
 
-            // Catmull-Rom / dense spline interpolation to smooth road curve
+            // Smooth Catmull-Rom spline interpolation along street curves
             const denseCoords = [];
             const stepsPerSeg = 35;
             for (let i = 0; i < controlWaypoints.length - 1; i++) {
@@ -710,7 +742,6 @@
             }
             denseCoords.push(controlWaypoints[controlWaypoints.length - 1]);
 
-            // Calculate cumulative distance along dense road
             const roadNodes = [{ lat: denseCoords[0][0], lng: denseCoords[0][1], dist: 0, heading: 135 }];
             let totalDist = 0;
             for (let i = 1; i < denseCoords.length; i++) {
@@ -720,12 +751,6 @@
                 const hdg = seg > 0.05 ? computeBearing(prev.lat, prev.lng, denseCoords[i][0], denseCoords[i][1]) : prev.heading;
                 roadNodes.push({ lat: denseCoords[i][0], lng: denseCoords[i][1], dist: totalDist, heading: hdg });
             }
-
-            // Sample at 10 Hz (every 100ms) with realistic acceleration, corner braking & exit speed (35 - 84 km/h)
-            const samples = [];
-            let curDist = 0;
-            let tMs = 0;
-            let speedKmh = 18;
 
             const lookupNodeAtDist = (d) => {
                 if (d <= 0) return roadNodes[0];
@@ -745,14 +770,18 @@
                 return roadNodes[roadNodes.length - 1];
             };
 
+            const samples = [];
+            let curDist = 0;
+            let tMs = 0;
+            let speedKmh = 18;
+
             while (curDist < totalDist) {
                 const prog = curDist / totalDist;
-                // Realistic speed profile across Tiv'on curves
                 let targetSpeed = 68
                     + Math.sin(prog * Math.PI * 3.2) * 16
-                    - (prog > 0.28 && prog < 0.40 ? 22 : 0) // Corner 1 braking
-                    - (prog > 0.66 && prog < 0.78 ? 26 : 0); // Hairpin braking
-                if (prog < 0.08) targetSpeed = 24 + (prog / 0.08) * 45; // Launch acceleration
+                    - (prog > 0.28 && prog < 0.40 ? 22 : 0)
+                    - (prog > 0.66 && prog < 0.78 ? 26 : 0);
+                if (prog < 0.08) targetSpeed = 24 + (prog / 0.08) * 45;
                 targetSpeed = Math.max(36, Math.min(85, targetSpeed));
 
                 speedKmh += (targetSpeed - speedKmh) * 0.14;
@@ -767,8 +796,7 @@
                     Math.round(pt.heading)
                 ]);
 
-                const dtSec = 0.1; // 10 Hz
-                curDist += (speedKmh / 3.6) * dtSec;
+                curDist += (speedKmh / 3.6) * 0.1;
                 tMs += 100;
             }
 
@@ -788,7 +816,7 @@
 
             return {
                 id: 'demo-tivon-pro',
-                name: 'קריית טבעון - סובב גבעות (דמו 10Hz)',
+                name: 'קריית טבעון - מסלול גבעות (דמו 10Hz)',
                 isDemo: true,
                 hz: 10,
                 createdAt: Date.now(),
@@ -801,328 +829,335 @@
         }
 
         /* =========================================================================
-           5. MAP ENGINE (LEAFLET DEFAULT + OPTIONAL NATIVE GOOGLE MAPS JS API)
+           5. 100% FREE LEAFLET MAP ENGINE WITH 4 PROVIDERS & AUTO-FALLBACK
         ========================================================================= */
-        let mapProvider = 'leaflet'; // 'leaflet' | 'google'
-        let lMap = null;
-        let lGhostPolyline = null;
-        let lSectorMarkers = [];
-        let lStartMarker = null;
-        let lFinishMarker = null;
-        let lFinishCircle = null;
-        let lCurrentCarMarker = null;
-        let lGhostCarMarker = null;
+        const FREE_TILE_PROVIDERS = {
+            voyager: {
+                key: 'voyager',
+                label: 'מפת רחובות (בהירה)',
+                url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+                options: {
+                    subdomains: 'abcd',
+                    maxZoom: 20,
+                    attribution: '&copy; OpenStreetMap &copy; CARTO'
+                }
+            },
+            osm: {
+                key: 'osm',
+                label: 'רחובות בעברית (OSM)',
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                options: {
+                    maxZoom: 19,
+                    referrerPolicy: 'no-referrer-when-downgrade',
+                    attribution: '&copy; OpenStreetMap contributors'
+                }
+            },
+            dark: {
+                key: 'dark',
+                label: 'מרוץ כהה',
+                url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+                options: {
+                    subdomains: 'abcd',
+                    maxZoom: 20,
+                    attribution: '&copy; OpenStreetMap &copy; CARTO'
+                }
+            },
+            satellite: {
+                key: 'satellite',
+                label: 'תצלום לוויין',
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                options: {
+                    maxZoom: 19,
+                    attribution: 'Tiles &copy; Esri'
+                }
+            }
+        };
 
-        // Google Maps native references if user provides an API key
-        let gMap = null;
-        let gGhostPolyline = null;
-        let gStartMarker = null;
-        let gFinishMarker = null;
-        let gFinishCircle = null;
-        let gCurrentCarMarker = null;
-        let gGhostCarMarker = null;
+        const PROVIDER_ORDER = ['voyager', 'osm', 'dark', 'satellite'];
+        let activeProviderKey = localStorage.getItem('gr_free_tile') || 'voyager';
+        if (!FREE_TILE_PROVIDERS[activeProviderKey]) activeProviderKey = 'voyager';
 
-        // Top-Down Sports Car SVG Builder (Bright Red vs Semi-Transparent Ghost Red)
+        let map = null;
+        let activeTileLayer = null;
+        let tileErrorCount = 0;
+        let followCarCamera = false;
+
+        let ghostOuterPolyline = null;
+        let ghostInnerDashedLine = null;
+        let liveRecPolyline = null;
+        let sectorMarkers = [];
+        let startMarker = null;
+        let finishMarker = null;
+        let finishGateCircle = null;
+        let currentCarMarker = null;
+        let ghostCarMarker = null;
+
+        // Top-Down Sports Car SVG (Bright Red Current Car vs Semi-Transparent Red Ghost Car)
         function getCarSvgHtml(isGhost = false, headingDeg = 0) {
-            const opacity = isGhost ? '0.42' : '1';
+            const opacity = isGhost ? '0.44' : '1';
             const glow = isGhost
                 ? 'drop-shadow(0 2px 4px rgba(0,0,0,0.35))'
-                : 'drop-shadow(0 0 10px rgba(239,68,68,0.85))';
-            const strokeDash = isGhost ? 'stroke-dasharray="3,2"' : '';
-            const strokeColor = isGhost ? '#fecaca' : '#ffffff';
+                : 'drop-shadow(0 0 11px rgba(239,68,68,0.9))';
+            const strokeDash = isGhost ? 'stroke-dasharray="3.5,2"' : '';
+            const strokeColor = isGhost ? '#ffffff' : '#ffffff';
 
             return `
-            <div class="car-rotator" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;transform:rotate(${headingDeg}deg);opacity:${opacity};filter:${glow};transition:transform 0.06s linear;">
+            <div class="car-rotator" style="width:38px;height:38px;display:flex;align-items:center;justify-content:center;transform:rotate(${headingDeg}deg);opacity:${opacity};filter:${glow};transition:transform 0.06s linear;">
                 <svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <!-- Direction Nose Cone Indicator -->
+                    <!-- Directional Nose Arrow -->
                     <polygon points="14,0 20,7 8,7" fill="#ef4444" />
-                    <!-- Main Sports Car Body -->
+                    <!-- Sports Car Chassis -->
                     <rect x="4" y="6" width="20" height="28" rx="7" fill="#ef4444" stroke="${strokeColor}" stroke-width="1.8" ${strokeDash}/>
-                    <!-- Windshield & Roof -->
-                    <path d="M7 13 C7 10.5, 21 10.5, 21 13 L20 20 L8 20 Z" fill="#1e293b" opacity="0.85"/>
-                    <!-- Rear Window -->
+                    <!-- Windshield -->
+                    <path d="M7 13 C7 10.5, 21 10.5, 21 13 L20 20 L8 20 Z" fill="#0f172a" opacity="0.86"/>
+                    <!-- Rear Cabin Glass -->
                     <path d="M8 25 L20 25 L19 29 L9 29 Z" fill="#0f172a" opacity="0.8"/>
                     <!-- Headlights -->
-                    <rect x="6" y="7" width="4" height="2" rx="1" fill="#fef08a"/>
-                    <rect x="18" y="7" width="4" height="2" rx="1" fill="#fef08a"/>
+                    <rect x="6" y="7" width="4" height="2.2" rx="1" fill="#fef08a"/>
+                    <rect x="18" y="7" width="4" height="2.2" rx="1" fill="#fef08a"/>
                 </svg>
             </div>`;
         }
 
         function getStartBadgeHtml() {
             return `
-            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;background:#10b981;color:#022c22;font-weight:900;font-size:11px;padding:3px 8px;border-radius:999px;border:2px solid #ffffff;box-shadow:0 4px 12px rgba(16,185,129,0.5);white-space:nowrap;">
-                <span>התחלה</span><span style="background:#022c22;color:#34d399;padding:0 5px;border-radius:999px;">S</span>
+            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;background:#10b981;color:#022c22;font-weight:900;font-size:11px;padding:3px 9px;border-radius:999px;border:2px solid #ffffff;box-shadow:0 4px 12px rgba(16,185,129,0.55);white-space:nowrap;">
+                <span>התחלה</span>
+                <span style="background:#022c22;color:#34d399;padding:0 5px;border-radius:999px;">S</span>
             </div>`;
         }
 
         function getFinishBadgeHtml() {
             return `
-            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;background:#f8fafc;color:#0f172a;font-weight:900;font-size:11px;padding:3px 8px;border-radius:999px;border:2px solid #ef4444;box-shadow:0 4px 14px rgba(0,0,0,0.5);white-space:nowrap;">
-                <span>🏁 סיום</span><span style="background:#ef4444;color:#ffffff;padding:0 5px;border-radius:999px;">F</span>
+            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;background:#ffffff;color:#0f172a;font-weight:900;font-size:11px;padding:3px 9px;border-radius:999px;border:2px solid #ef4444;box-shadow:0 4px 14px rgba(0,0,0,0.55);white-space:nowrap;">
+                <span>🏁 סיום</span>
+                <span style="background:#ef4444;color:#ffffff;padding:0 5px;border-radius:999px;">F</span>
             </div>`;
         }
 
-        function initLeafletMap() {
-            if (lMap) return;
-            lMap = L.map('mapContainer', {
+        function initFreeLeafletMap() {
+            if (typeof window.L === 'undefined') {
+                showToast('שגיאה בטעינת ספריית המפה מהרשת — בדוק חיבור לאינטרנט', 'error');
+                return;
+            }
+            if (map) return;
+
+            map = L.map('map', {
                 zoomControl: false,
                 attributionControl: true
             }).setView([32.7185, 35.1250], 15);
 
-            L.control.zoom({ position: 'bottomleft' }).addTo(lMap);
+            L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
-            // Clean daylight Google-Maps-like road tiles (Carto Voyager)
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                maxZoom: 20,
-                attribution: '&copy; OpenStreetMap &copy; CARTO'
-            }).addTo(lMap);
+            document.getElementById('mapStyleSelect').value = activeProviderKey;
+            switchFreeTileStyle(activeProviderKey, false);
+
+            // Prevent gray-box rendering issues via ResizeObserver + timed invalidations
+            const containerEl = document.getElementById('map-container');
+            if (window.ResizeObserver && containerEl) {
+                const ro = new ResizeObserver(() => {
+                    if (map) map.invalidateSize({ animate: false });
+                });
+                ro.observe(containerEl);
+            }
+
+            [100, 400, 1000].forEach(ms => {
+                setTimeout(() => {
+                    if (map) map.invalidateSize({ animate: false });
+                }, ms);
+            });
+        }
+
+        function switchFreeTileStyle(styleKey, userInitiated = false) {
+            if (!map) return;
+            const cfg = FREE_TILE_PROVIDERS[styleKey] || FREE_TILE_PROVIDERS.voyager;
+            activeProviderKey = cfg.key;
+            localStorage.setItem('gr_free_tile', activeProviderKey);
+            document.getElementById('mapStyleSelect').value = activeProviderKey;
+
+            if (activeTileLayer) {
+                map.removeLayer(activeTileLayer);
+                activeTileLayer = null;
+            }
+
+            tileErrorCount = 0;
+            activeTileLayer = L.tileLayer(cfg.url, cfg.options);
+
+            // Automatic fallback if a tile server blocks requests or fails repeatedly
+            activeTileLayer.on('tileerror', () => {
+                tileErrorCount++;
+                if (tileErrorCount >= 6) {
+                    tileErrorCount = 0;
+                    const idx = PROVIDER_ORDER.indexOf(activeProviderKey);
+                    const nextKey = PROVIDER_ORDER[(idx + 1) % PROVIDER_ORDER.length];
+                    showToast(`שרת המפה עמוס — עובר אוטומטית אל ${FREE_TILE_PROVIDERS[nextKey].label}`, 'warn');
+                    switchFreeTileStyle(nextKey, false);
+                }
+            });
+
+            activeTileLayer.addTo(map);
+            map.invalidateSize({ animate: false });
+
+            if (userInitiated) {
+                showToast(`תצוגת מפה: ${cfg.label}`);
+            }
+        }
+
+        function toggleFollowCamera() {
+            followCarCamera = !followCarCamera;
+            const btn = document.getElementById('btnFollowCam');
+            const lbl = document.getElementById('lblFollowCam');
+            if (followCarCamera) {
+                lbl.textContent = 'עקוב אחרי הרכב: פעיל';
+                btn.classList.add('border-red-500/70', 'text-red-300');
+                if (map && liveCarPos) map.panTo([liveCarPos.lat, liveCarPos.lng], { animate: true });
+            } else {
+                lbl.textContent = 'תצוגת מסלול מלאה';
+                btn.classList.remove('border-red-500/70', 'text-red-300');
+                fitFullTrackBounds();
+            }
+        }
+
+        function fitFullTrackBounds() {
+            if (!map) return;
+            map.invalidateSize({ animate: false });
+            if (ghostOuterPolyline) {
+                map.fitBounds(ghostOuterPolyline.getBounds(), { padding: [44, 44] });
+            } else if (liveCarPos) {
+                map.setView([liveCarPos.lat, liveCarPos.lng], 16);
+            }
         }
 
         function renderTrackOnMap(track) {
-            if (!track || !track.samples || track.samples.length < 2) return;
+            if (!map || !track || !track.samples || track.samples.length < 2) return;
+
+            if (ghostOuterPolyline) map.removeLayer(ghostOuterPolyline);
+            if (ghostInnerDashedLine) map.removeLayer(ghostInnerDashedLine);
+            if (startMarker) map.removeLayer(startMarker);
+            if (finishMarker) map.removeLayer(finishMarker);
+            if (finishGateCircle) map.removeLayer(finishGateCircle);
+            sectorMarkers.forEach(m => map.removeLayer(m));
+            sectorMarkers = [];
 
             const pathLatLngs = track.samples.map(s => [s[1], s[2]]);
             const startPt = track.samples[0];
             const finishPt = track.samples[track.samples.length - 1];
 
-            // Find S1 (33%) and S2 (66%) points for subtle sector ticks
-            const s1Sample = interpolateSampleAtDist(track.samples, track.totalDistanceM / 3);
-            const s2Sample = interpolateSampleAtDist(track.samples, (track.totalDistanceM * 2) / 3);
+            // Semi-transparent RED recorded track polyline + thin inner dashed center line
+            ghostOuterPolyline = L.polyline(pathLatLngs, {
+                color: '#ef4444',
+                weight: 7,
+                opacity: 0.42,
+                lineCap: 'round',
+                lineJoin: 'round'
+            }).addTo(map);
 
-            if (mapProvider === 'leaflet' && lMap) {
-                if (lGhostPolyline) lMap.removeLayer(lGhostPolyline);
-                if (lStartMarker) lMap.removeLayer(lStartMarker);
-                if (lFinishMarker) lMap.removeLayer(lFinishMarker);
-                if (lFinishCircle) lMap.removeLayer(lFinishCircle);
-                lSectorMarkers.forEach(m => lMap.removeLayer(m));
-                lSectorMarkers = [];
+            ghostInnerDashedLine = L.polyline(pathLatLngs, {
+                color: '#fecaca',
+                weight: 1.6,
+                opacity: 0.55,
+                dashArray: '5,7',
+                interactive: false
+            }).addTo(map);
 
-                // Semi-transparent RED recorded trajectory line (#ef4444, opacity 0.38, weight 7)
-                lGhostPolyline = L.polyline(pathLatLngs, {
-                    color: '#ef4444',
-                    weight: 7,
-                    opacity: 0.38,
-                    lineCap: 'round',
-                    lineJoin: 'round'
-                }).addTo(lMap);
+            // Sector split markers S1 & S2
+            const s1 = interpolateSampleAtDist(track.samples, track.totalDistanceM / 3);
+            const s2 = interpolateSampleAtDist(track.samples, (track.totalDistanceM * 2) / 3);
+            [{ pt: s1, lbl: 'S1' }, { pt: s2, lbl: 'S2' }].forEach(sec => {
+                if (!sec.pt) return;
+                const m = L.marker([sec.pt.lat, sec.pt.lng], {
+                    icon: L.divIcon({
+                        className: 'badge-div-icon',
+                        html: `<div style="transform:translate(-50%,-50%);background:rgba(15,23,42,0.88);color:#e2e8f0;border:1px solid rgba(239,68,68,0.55);font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px;">${sec.lbl}</div>`,
+                        iconSize: [0, 0]
+                    }),
+                    interactive: false
+                }).addTo(map);
+                sectorMarkers.push(m);
+            });
 
-                // Sector ticks S1 & S2
-                [
-                    { pt: s1Sample, label: 'S1' },
-                    { pt: s2Sample, label: 'S2' }
-                ].forEach(sec => {
-                    if (!sec.pt) return;
-                    const m = L.marker([sec.pt.lat, sec.pt.lng], {
-                        icon: L.divIcon({
-                            className: 'badge-div-icon',
-                            html: `<div style="transform:translate(-50%,-50%);background:rgba(15,23,42,0.85);color:#cbd5e1;border:1px solid rgba(239,68,68,0.5);font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px;">${sec.label}</div>`,
-                            iconSize: [0, 0]
-                        }),
-                        interactive: false
-                    }).addTo(lMap);
-                    lSectorMarkers.push(m);
-                });
+            // 15m Finish radius gate
+            finishGateCircle = L.circle([finishPt[1], finishPt[2]], {
+                radius: 15,
+                color: '#ef4444',
+                weight: 1.5,
+                dashArray: '4,4',
+                fillColor: '#ef4444',
+                fillOpacity: 0.14
+            }).addTo(map);
 
-                // Finish 15m gate circle
-                lFinishCircle = L.circle([finishPt[1], finishPt[2]], {
-                    radius: 15,
-                    color: '#ef4444',
-                    weight: 1.5,
-                    dashArray: '4,4',
-                    fillColor: '#ef4444',
-                    fillOpacity: 0.12
-                }).addTo(lMap);
+            // Start ("התחלה S") & Finish ("סיום F") Markers
+            startMarker = L.marker([startPt[1], startPt[2]], {
+                icon: L.divIcon({ className: 'badge-div-icon', html: getStartBadgeHtml(), iconSize: [0, 0] })
+            }).addTo(map);
 
-                // Start S & Finish F Badges
-                lStartMarker = L.marker([startPt[1], startPt[2]], {
-                    icon: L.divIcon({ className: 'badge-div-icon', html: getStartBadgeHtml(), iconSize: [0, 0] })
-                }).addTo(lMap);
+            finishMarker = L.marker([finishPt[1], finishPt[2]], {
+                icon: L.divIcon({ className: 'badge-div-icon', html: getFinishBadgeHtml(), iconSize: [0, 0] })
+            }).addTo(map);
 
-                lFinishMarker = L.marker([finishPt[1], finishPt[2]], {
-                    icon: L.divIcon({ className: 'badge-div-icon', html: getFinishBadgeHtml(), iconSize: [0, 0] })
-                }).addTo(lMap);
+            updateCarsOnMap(
+                { lat: startPt[1], lng: startPt[2], heading: startPt[5] },
+                { lat: startPt[1], lng: startPt[2], heading: startPt[5] }
+            );
 
-                // Place Ghost & Current Car at Start
-                updateCarsOnMap(
-                    { lat: startPt[1], lng: startPt[2], heading: startPt[5] },
-                    { lat: startPt[1], lng: startPt[2], heading: startPt[5] }
-                );
-
-                lMap.fitBounds(lGhostPolyline.getBounds(), { padding: [42, 42] });
-            } else if (mapProvider === 'google' && gMap && window.google) {
-                if (gGhostPolyline) gGhostPolyline.setMap(null);
-                if (gStartMarker) gStartMarker.setMap(null);
-                if (gFinishMarker) gFinishMarker.setMap(null);
-                if (gFinishCircle) gFinishCircle.setMap(null);
-
-                const gPath = pathLatLngs.map(p => ({ lat: p[0], lng: p[1] }));
-                gGhostPolyline = new google.maps.Polyline({
-                    path: gPath,
-                    geodesic: true,
-                    strokeColor: '#ef4444',
-                    strokeOpacity: 0.38,
-                    strokeWeight: 7,
-                    map: gMap
-                });
-
-                gFinishCircle = new google.maps.Circle({
-                    strokeColor: '#ef4444',
-                    strokeOpacity: 0.6,
-                    strokeWeight: 1.5,
-                    fillColor: '#ef4444',
-                    fillOpacity: 0.14,
-                    map: gMap,
-                    center: { lat: finishPt[1], lng: finishPt[2] },
-                    radius: 15
-                });
-
-                gStartMarker = new google.maps.Marker({
-                    position: { lat: startPt[1], lng: startPt[2] },
-                    map: gMap,
-                    label: { text: 'S התחלה', color: '#ffffff', fontWeight: 'bold', fontSize: '11px' },
-                    icon: {
-                        path: google.maps.SymbolPath.CIRCLE,
-                        scale: 14,
-                        fillColor: '#10b981',
-                        fillOpacity: 1,
-                        strokeColor: '#ffffff',
-                        strokeWeight: 2
-                    }
-                });
-
-                gFinishMarker = new google.maps.Marker({
-                    position: { lat: finishPt[1], lng: finishPt[2] },
-                    map: gMap,
-                    label: { text: 'F סיום', color: '#0f172a', fontWeight: 'bold', fontSize: '11px' },
-                    icon: {
-                        path: google.maps.SymbolPath.CIRCLE,
-                        scale: 14,
-                        fillColor: '#f8fafc',
-                        fillOpacity: 1,
-                        strokeColor: '#ef4444',
-                        strokeWeight: 2.5
-                    }
-                });
-
-                const bounds = new google.maps.LatLngBounds();
-                gPath.forEach(pt => bounds.extend(pt));
-                gMap.fitBounds(bounds);
-
-                updateCarsOnMap(
-                    { lat: startPt[1], lng: startPt[2], heading: startPt[5] },
-                    { lat: startPt[1], lng: startPt[2], heading: startPt[5] }
-                );
-            }
+            fitFullTrackBounds();
         }
 
         function updateCarsOnMap(currentCar, ghostCar) {
-            if (mapProvider === 'leaflet' && lMap) {
-                // Ghost Car (Semi-transparent RED)
-                if (ghostCar) {
-                    if (!lGhostCarMarker) {
-                        lGhostCarMarker = L.marker([ghostCar.lat, ghostCar.lng], {
-                            zIndexOffset: 400,
-                            icon: L.divIcon({
-                                className: 'car-div-icon',
-                                html: getCarSvgHtml(true, ghostCar.heading || 0),
-                                iconSize: [36, 36],
-                                iconAnchor: [18, 18]
-                            })
-                        }).addTo(lMap);
-                    } else {
-                        lGhostCarMarker.setLatLng([ghostCar.lat, ghostCar.lng]);
-                        const el = lGhostCarMarker.getElement();
-                        if (el) {
-                            const rot = el.querySelector('.car-rotator');
-                            if (rot) rot.style.transform = `rotate(${ghostCar.heading || 0}deg)`;
-                        }
-                    }
-                }
+            if (!map) return;
 
-                // Current Car (Solid Bright RED)
-                if (currentCar) {
-                    if (!lCurrentCarMarker) {
-                        lCurrentCarMarker = L.marker([currentCar.lat, currentCar.lng], {
-                            zIndexOffset: 900,
-                            icon: L.divIcon({
-                                className: 'car-div-icon',
-                                html: getCarSvgHtml(false, currentCar.heading || 0),
-                                iconSize: [36, 36],
-                                iconAnchor: [18, 18]
-                            })
-                        }).addTo(lMap);
-                    } else {
-                        lCurrentCarMarker.setLatLng([currentCar.lat, currentCar.lng]);
-                        const el = lCurrentCarMarker.getElement();
-                        if (el) {
-                            const rot = el.querySelector('.car-rotator');
-                            if (rot) rot.style.transform = `rotate(${currentCar.heading || 0}deg)`;
-                        }
-                    }
-                }
-            } else if (mapProvider === 'google' && gMap && window.google) {
-                const carPath = 'M 0,-14 L 7,-5 L 7,12 L -7,12 L -7,-5 Z';
-                if (ghostCar) {
-                    const iconGhost = {
-                        path: carPath,
-                        fillColor: '#ef4444',
-                        fillOpacity: 0.42,
-                        strokeColor: '#fecaca',
-                        strokeWeight: 1.5,
-                        rotation: ghostCar.heading || 0,
-                        scale: 1.15
-                    };
-                    if (!gGhostCarMarker) {
-                        gGhostCarMarker = new google.maps.Marker({
-                            position: { lat: ghostCar.lat, lng: ghostCar.lng },
-                            map: gMap,
-                            icon: iconGhost,
-                            zIndex: 40
-                        });
-                    } else {
-                        gGhostCarMarker.setPosition({ lat: ghostCar.lat, lng: ghostCar.lng });
-                        gGhostCarMarker.setIcon(iconGhost);
-                    }
-                }
-                if (currentCar) {
-                    const iconCur = {
-                        path: carPath,
-                        fillColor: '#ef4444',
-                        fillOpacity: 1.0,
-                        strokeColor: '#ffffff',
-                        strokeWeight: 2,
-                        rotation: currentCar.heading || 0,
-                        scale: 1.25
-                    };
-                    if (!gCurrentCarMarker) {
-                        gCurrentCarMarker = new google.maps.Marker({
-                            position: { lat: currentCar.lat, lng: currentCar.lng },
-                            map: gMap,
-                            icon: iconCur,
-                            zIndex: 99
-                        });
-                    } else {
-                        gCurrentCarMarker.setPosition({ lat: currentCar.lat, lng: currentCar.lng });
-                        gCurrentCarMarker.setIcon(iconCur);
+            // Recorded Ghost Car (Semi-Transparent Red, opacity 0.44)
+            if (ghostCar) {
+                if (!ghostCarMarker) {
+                    ghostCarMarker = L.marker([ghostCar.lat, ghostCar.lng], {
+                        zIndexOffset: 400,
+                        icon: L.divIcon({
+                            className: 'car-div-icon',
+                            html: getCarSvgHtml(true, ghostCar.heading || 0),
+                            iconSize: [38, 38],
+                            iconAnchor: [19, 19]
+                        })
+                    }).addTo(map);
+                } else {
+                    ghostCarMarker.setLatLng([ghostCar.lat, ghostCar.lng]);
+                    const el = ghostCarMarker.getElement();
+                    if (el) {
+                        const rot = el.querySelector('.car-rotator');
+                        if (rot) rot.style.transform = `rotate(${ghostCar.heading || 0}deg)`;
                     }
                 }
             }
-        }
 
-        function recenterMap() {
-            if (!liveCarPos) return;
-            if (mapProvider === 'leaflet' && lMap) {
-                lMap.panTo([liveCarPos.lat, liveCarPos.lng], { animate: true });
-            } else if (mapProvider === 'google' && gMap) {
-                gMap.panTo({ lat: liveCarPos.lat, lng: liveCarPos.lng });
+            // Current Live Car (Solid Bright Red #ef4444)
+            if (currentCar) {
+                if (!currentCarMarker) {
+                    currentCarMarker = L.marker([currentCar.lat, currentCar.lng], {
+                        zIndexOffset: 900,
+                        icon: L.divIcon({
+                            className: 'car-div-icon',
+                            html: getCarSvgHtml(false, currentCar.heading || 0),
+                            iconSize: [38, 38],
+                            iconAnchor: [19, 19]
+                        })
+                    }).addTo(map);
+                } else {
+                    currentCarMarker.setLatLng([currentCar.lat, currentCar.lng]);
+                    const el = currentCarMarker.getElement();
+                    if (el) {
+                        const rot = el.querySelector('.car-rotator');
+                        if (rot) rot.style.transform = `rotate(${currentCar.heading || 0}deg)`;
+                    }
+                }
+
+                if (followCarCamera && (runState === 'racing' || runState === 'recording')) {
+                    map.panTo([currentCar.lat, currentCar.lng], { animate: false });
+                }
             }
         }
 
         /* =========================================================================
-           6. INTERPOLATION ENGINE (60 FPS Sub-Second Telemetry Accuracy)
+           6. HIGH-PRECISION LINEAR INTERPOLATION ENGINE
         ========================================================================= */
-        // Sample tuple structure: [0:t_ms, 1:lat, 2:lng, 3:speed_kmh, 4:dist_m, 5:heading]
         function interpolateGhostAtTime(samples, elapsedMs) {
             if (!samples || samples.length === 0) return null;
             const first = samples[0];
@@ -1134,7 +1169,6 @@
                 return { t: last[0], lat: last[1], lng: last[2], speedKmh: last[3], distM: last[4], heading: last[5] };
             }
 
-            // Binary search for fast lookup in high-Hz arrays
             let lo = 0, hi = samples.length - 1;
             while (lo < hi - 1) {
                 const mid = (lo + hi) >> 1;
@@ -1187,7 +1221,7 @@
         }
 
         /* =========================================================================
-           7. APPLICATION RUNTIME STATE & TELEMETRY LOOP
+           7. RUNTIME STATE, SIMULATION CONTROLS & REAL GPS ENGINE
         ========================================================================= */
         let allTracks = [];
         let selectedTrack = null;
@@ -1197,9 +1231,7 @@
 
         let rafId = null;
         let gpsWatchId = null;
-        let recPolylineLayer = null;
 
-        // Live Race / Recording Buffers
         let runStartPerf = 0;
         let lastFramePerf = 0;
         let lastSampleSavedMs = -9999;
@@ -1209,13 +1241,11 @@
         let liveMaxSpeedKmh = 0;
         let liveCarPos = { lat: 32.7234, lng: 35.1268, heading: 135 };
 
-        // Simulation interactive controls
         let simSliderMultiplier = 1.03;
         let simButtonBoost = 1.0;
 
-        // Comparison & Lead-change tracking
         let lastLoggedWholeSecond = 0;
-        let leadStatus = null; // 'ahead' | 'behind'
+        let leadStatus = null;
         let sectorsCrossed = [false, false, false];
         let latestGpsFix = null;
 
@@ -1223,11 +1253,10 @@
             samplingHz = Number(val);
             localStorage.setItem('gr_hz', String(samplingHz));
             updateStorageMonitorUI();
-            showToast(`קצב הדגימה עודכן ל-${samplingHz} Hz`);
+            showToast(`קצב ההקלטה הוגדר ל-${samplingHz} Hz`);
         }
 
         function updateStorageMonitorUI() {
-            // Each compact JSON tuple [t,lat,lng,spd,dist,hdg] averages ~42 bytes
             const bytesPerSample = 42;
             const kbPerMin = ((samplingHz * 60 * bytesPerSample) / 1024).toFixed(1);
             document.getElementById('statKbPerMin').textContent = `~${kbPerMin} KB/דקה (${samplingHz}Hz)`;
@@ -1241,11 +1270,18 @@
             simButtonBoost = mult;
         }
 
+        function resetSimAutoPace() {
+            simButtonBoost = 1.0;
+            document.getElementById('simPaceSlider').value = '100';
+            updatePaceLabel(100);
+            showToast('קצב סימולציה אוטומטי (100% מול ההקלטה)');
+        }
+
         function updatePaceLabel(val) {
             simSliderMultiplier = Number(val) / 100;
             const lbl = document.getElementById('simPaceLabel');
             lbl.textContent = `${val}%`;
-            lbl.className = `font-telemetry font-bold text-xs w-11 text-left ${val >= 100 ? 'text-emerald-400' : 'text-rose-400'}`;
+            lbl.className = `font-telemetry font-bold text-xs w-10 text-left ${val >= 100 ? 'text-emerald-400' : 'text-rose-400'}`;
         }
 
         function switchMode(mode) {
@@ -1257,36 +1293,54 @@
             const bSim = document.getElementById('btnModeSim');
             const bGps = document.getElementById('btnModeGps');
             const simBar = document.getElementById('simControlBar');
+            const gpsPill = document.getElementById('gpsAccuracyPill');
 
             if (mode === 'sim') {
                 bSim.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-red-600 text-white shadow';
                 bGps.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
                 simBar.classList.remove('hidden');
-                stopIdleGpsStandby();
-                showToast('מצב סימולציה פעיל — שלוט בגז ובבלימה כדי לעקוף את ההקלטה!');
+                gpsPill.classList.add('hidden');
+                gpsPill.classList.remove('inline-flex');
+                stopGpsWatcher();
+                if (selectedTrack) renderTrackOnMap(selectedTrack);
+                showToast('מצב סימולציה פעיל — מוכן למרוץ מיידי!');
             } else {
                 bGps.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-emerald-600 text-white shadow';
                 bSim.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
                 simBar.classList.add('hidden');
-                startIdleGpsStandby();
+                gpsPill.classList.remove('hidden');
+                gpsPill.classList.add('inline-flex');
+                startGpsWatcher();
             }
         }
 
-        // In Real GPS mode, monitor position for Auto-Start within 15m of Start S
-        function startIdleGpsStandby() {
+        function startGpsWatcher() {
+            const gpsPill = document.getElementById('gpsAccuracyPill');
             if (!navigator.geolocation) {
-                showToast('המכשיר או הדפדפן לא תומכים ב-GPS', 'error');
+                gpsPill.textContent = 'GPS: לא נתמך';
+                showToast('הדפדפן לא תומך ב-GPS', 'error');
                 return;
             }
-            showToast('מאתר מיקום GPS חי במכשיר...');
-            stopIdleGpsStandby();
+            gpsPill.textContent = 'GPS: מחפש לוויינים...';
+            showToast('מבקש הרשאת מיקום GPS מהדפדפן...');
+            stopGpsWatcher();
+
             gpsWatchId = navigator.geolocation.watchPosition(
                 (pos) => {
-                    const { latitude, longitude, speed, heading } = pos.coords;
+                    const { latitude, longitude, accuracy, speed, heading } = pos.coords;
+                    const accMeters = Math.round(accuracy || 0);
+                    gpsPill.textContent = `GPS מחובר (±${accMeters} מ')`;
+                    gpsPill.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-telemetry text-[11px] ${
+                        accMeters <= 20
+                            ? 'bg-emerald-950 border border-emerald-500/40 text-emerald-300'
+                            : 'bg-amber-950 border border-amber-500/40 text-amber-300'
+                    }`;
+
                     latestGpsFix = {
                         lat: latitude,
                         lng: longitude,
-                        speedKmh: speed != null ? speed * 3.6 : 0,
+                        accuracy: accMeters,
+                        speedKmh: speed != null && speed >= 0 ? speed * 3.6 : 0,
                         heading: heading != null && !isNaN(heading) ? heading : liveCarPos.heading,
                         ts: performance.now()
                     };
@@ -1295,13 +1349,12 @@
                         liveCarPos = { lat: latitude, lng: longitude, heading: latestGpsFix.heading };
                         updateCarsOnMap(liveCarPos, null);
 
-                        // Auto-Start check if enabled and within 15m of Start S
                         const autoGate = document.getElementById('chkAutoGate').checked;
                         if (autoGate && selectedTrack && selectedTrack.samples.length > 1) {
                             const s0 = selectedTrack.samples[0];
                             const dToStart = haversineMeters(latitude, longitude, s0[1], s0[2]);
                             if (dToStart <= 15 && latestGpsFix.speedKmh >= 4) {
-                                showToast('זוהתה חציית נקודת ההתחלה S — מזניק מרוץ אוטומטית!');
+                                showToast('חצית את קו ההתחלה S — מזניק מרוץ אוטומטית!');
                                 startCountdownAndRace();
                             }
                         }
@@ -1312,13 +1365,15 @@
                     }
                 },
                 (err) => {
-                    showToast('לא התקבלה הרשאת מיקום GPS. ניתן לבדוק במצב סימולציה.', 'warn');
+                    gpsPill.textContent = 'GPS: חסום / שגיאה';
+                    gpsPill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-950 border border-rose-500/40 text-rose-300 font-telemetry text-[11px]';
+                    showToast('ודא שהאתר ב-HTTPS ושאישרת גישת מיקום בדפדפן', 'warn');
                 },
-                { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 }
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
             );
         }
 
-        function stopIdleGpsStandby() {
+        function stopGpsWatcher() {
             if (gpsWatchId !== null) {
                 navigator.geolocation.clearWatch(gpsWatchId);
                 gpsWatchId = null;
@@ -1326,16 +1381,16 @@
         }
 
         /* =========================================================================
-           8. RACING ENGINE (COUNTDOWN -> 60FPS TELEMETRY -> SECOND-BY-SECOND TABLE)
+           8. RACING ENGINE (3-2-1-צא! -> LIVE DELTA -> SECOND-BY-SECOND TABLE)
         ========================================================================= */
         function handleRaceButton() {
             if (runState === 'recording') {
-                showToast('עצור קודם את הקלטת המסלול', 'warn');
+                showToast('עצור קודם את ההקלטה הפעילה', 'warn');
                 return;
             }
             if (runState === 'idle') {
                 if (!selectedTrack || !selectedTrack.samples || selectedTrack.samples.length < 2) {
-                    showToast('בחר מסלול מהרשימה או הקלט מסלול חדש', 'warn');
+                    showToast('בחר מסלול או הקלט מסלול חדש תחילה', 'warn');
                     return;
                 }
                 startCountdownAndRace();
@@ -1350,14 +1405,12 @@
             runState = 'countdown';
             setRunStateBadge('countdown');
 
-            // Reset HUD & Table
             resetTelemetryDisplays();
             const startPt = selectedTrack.samples[0];
             liveCarPos = { lat: startPt[1], lng: startPt[2], heading: startPt[5] };
             updateCarsOnMap(liveCarPos, liveCarPos);
-            recenterMap();
 
-            document.getElementById('btnRaceToggleText').textContent = 'בטל / עצור מרוץ';
+            document.getElementById('btnRaceToggleText').textContent = 'עצור מרוץ';
             const overlay = document.getElementById('countdownOverlay');
             const numEl = document.getElementById('countdownNumber');
             overlay.classList.remove('hidden');
@@ -1399,7 +1452,7 @@
             sectorsCrossed = [false, false, false];
 
             if (currentMode === 'gps' && gpsWatchId === null) {
-                startIdleGpsStandby();
+                startGpsWatcher();
             }
 
             rafId = requestAnimationFrame(raceFrameLoop);
@@ -1409,7 +1462,7 @@
             if (recordedTuples.length > 0) {
                 const prev = recordedTuples[recordedTuples.length - 1];
                 const stepM = haversineMeters(prev[1], prev[2], fix.lat, fix.lng);
-                if (stepM > 0.3) {
+                if (stepM > 0.35) {
                     liveDistM += stepM;
                     liveCarPos.heading = computeBearing(prev[1], prev[2], fix.lat, fix.lng);
                 }
@@ -1429,7 +1482,6 @@
 
             const ghostNow = interpolateGhostAtTime(selectedTrack.samples, elapsedMs);
 
-            // Advance Simulation Car along the recorded road geometry using user's live throttle/brake
             if (currentMode === 'sim') {
                 const ghostAtMyPlace = interpolateSampleAtDist(selectedTrack.samples, liveDistM);
                 const baseGhostSpeed = ghostAtMyPlace ? Math.max(22, ghostAtMyPlace.speedKmh) : 50;
@@ -1444,7 +1496,7 @@
                 }
             }
 
-            // Record high-frequency tuple according to selected Hz
+            // High-frequency sample capture at selected Hz
             const sampleIntervalMs = 1000 / samplingHz;
             if (elapsedMs - lastSampleSavedMs >= sampleIntervalMs) {
                 recordedTuples.push([
@@ -1459,16 +1511,13 @@
                 updateStorageMonitorUI();
             }
 
-            // Compute Exact Time Delta & Distance Delta
-            // Distance delta: positive = I covered more distance than Ghost at this exact timestamp
+            // Live Distance & Time Delta Calculation
             const distDeltaM = liveDistM - (ghostNow ? ghostNow.distM : selectedTrack.totalDistanceM);
-
-            // Exact Time Delta: When did the Ghost reach my exact current distance?
             const ghostAtMyDist = interpolateSampleAtDist(selectedTrack.samples, liveDistM);
-            // Convention: negative time delta (-0.45s) in GREEN means I am 0.45s FASTER than recorded!
+            // Negative time delta (-0.42s) = faster/ahead of Ghost; Positive (+0.42s) = behind Ghost
             const timeDeltaSec = ghostAtMyDist ? ((elapsedMs - ghostAtMyDist.t) / 1000) : 0;
 
-            // Check Overtake / Lead Change Audio Cue (with 1.5m hysteresis to avoid rapid chatter)
+            // Overtake Audio Chime / Alert
             if (elapsedMs > 1500) {
                 if (distDeltaM > 1.8 && leadStatus !== 'ahead') {
                     if (leadStatus === 'behind') sfxOvertakePositive();
@@ -1479,7 +1528,7 @@
                 }
             }
 
-            // Check 3 Sector Splits (33.3%, 66.6%, 100%)
+            // 3 Sector Splits
             const totalM = selectedTrack.totalDistanceM;
             [1, 2].forEach((secNum, idx) => {
                 const splitDist = (totalM * secNum) / 3;
@@ -1490,7 +1539,7 @@
                 }
             });
 
-            // Every elapsed whole second (1, 2, 3...) log a row in Second-by-Second Comparison Table!
+            // Second-by-Second Comparison Table Update (1s, 2s, 3s...)
             const wholeSec = Math.floor(elapsedMs / 1000);
             if (wholeSec >= 1 && wholeSec > lastLoggedWholeSecond) {
                 for (let s = lastLoggedWholeSecond + 1; s <= wholeSec; s++) {
@@ -1500,11 +1549,10 @@
                 lastLoggedWholeSecond = wholeSec;
             }
 
-            // Update Map Markers & HUD
             updateCarsOnMap(liveCarPos, ghostNow);
             updateTelemetryHUD(elapsedMs, timeDeltaSec, distDeltaM, liveSpeedKmh, ghostNow ? ghostNow.speedKmh : 0, liveDistM, totalM);
 
-            // Check Finish Crossing (Distance >= totalM in sim, or within 15m of Finish F in GPS after >70% distance)
+            // Finish Line Detection
             const finishSample = selectedTrack.samples[selectedTrack.samples.length - 1];
             const distToFinishGate = haversineMeters(liveCarPos.lat, liveCarPos.lng, finishSample[1], finishSample[2]);
             const autoGate = document.getElementById('chkAutoGate').checked;
@@ -1514,7 +1562,7 @@
 
             if (simFinished || gpsFinished) {
                 renderSectorSplit(3, timeDeltaSec);
-                completeRace(elapsedMs, timeDeltaSec);
+                completeRace(elapsedMs);
                 return;
             }
 
@@ -1527,17 +1575,15 @@
             document.getElementById('countdownOverlay').classList.add('hidden');
             runState = 'idle';
             setRunStateBadge('idle');
-            document.getElementById('btnRaceToggleText').textContent = 'התחל מרוץ מול ההקלטה';
-            if (currentMode === 'sim') stopIdleGpsStandby();
+            document.getElementById('btnRaceToggleText').textContent = 'התחל מרוץ מול הקלטה';
         }
 
-        function completeRace(finalElapsedMs, finalTimeDeltaSec) {
+        function completeRace(finalElapsedMs) {
             cancelAnimationFrame(rafId);
             runState = 'idle';
             setRunStateBadge('idle');
-            document.getElementById('btnRaceToggleText').textContent = 'התחל מרוץ מול ההקלטה';
+            document.getElementById('btnRaceToggleText').textContent = 'התחל מרוץ מול הקלטה';
 
-            // Ensure final finish tuple is captured
             const finishSample = selectedTrack.samples[selectedTrack.samples.length - 1];
             recordedTuples.push([
                 Math.round(finalElapsedMs),
@@ -1551,21 +1597,20 @@
             const isNewPB = finalElapsedMs < selectedTrack.totalDurationMs;
             sfxFinishFanfare(isNewPB);
 
-            // Populate Summary Modal
             document.getElementById('sumMyTime').textContent = formatMsClock(finalElapsedMs);
             const diffSec = (finalElapsedMs - selectedTrack.totalDurationMs) / 1000;
             const sumDeltaEl = document.getElementById('sumDelta');
             sumDeltaEl.textContent = `${diffSec <= 0 ? '' : '+'}${diffSec.toFixed(2)}s`;
             sumDeltaEl.className = `text-xl font-black font-telemetry mt-0.5 ${diffSec <= 0 ? 'text-emerald-400' : 'text-rose-500'}`;
 
-            const avgSpd = (selectedTrack.totalDistanceM / (finalElapsedMs / 1000)) * 3.6;
+            const avgSpd = (selectedTrack.totalDistanceM / Math.max(0.1, finalElapsedMs / 1000)) * 3.6;
             document.getElementById('sumMaxSpeed').textContent = `${Math.round(liveMaxSpeedKmh)} קמ"ש`;
             document.getElementById('sumAvgSpeed').textContent = `${Math.round(avgSpd)} קמ"ש`;
 
             document.getElementById('finishTitle').textContent = isNewPB ? 'שיא מסלול חדש! ניצחת!' : 'סיום המרוץ!';
             document.getElementById('finishSub').textContent = isNewPB
-                ? `שיפרת את ההקלטה הקודמת ב-${Math.abs(diffSec).toFixed(2)} שניות!`
-                : 'נסיעה מעולה! נסה שוב כדי לקזז עוד שברירי שנייה.';
+                ? `הקדמת את ההקלטה הקודמת ב-${Math.abs(diffSec).toFixed(2)} שניות!`
+                : 'נסיעה מצוינת! נסה שוב כדי לקזז עוד שברירי שנייה.';
 
             const btnPB = document.getElementById('btnUpdatePB');
             if (isNewPB) btnPB.classList.remove('hidden');
@@ -1578,7 +1623,7 @@
             if (!selectedTrack || recordedTuples.length < 3) return;
             const lastT = recordedTuples[recordedTuples.length - 1][0];
             const dist = selectedTrack.totalDistanceM;
-            const avgSpd = (dist / (lastT / 1000)) * 3.6;
+            const avgSpd = (dist / Math.max(0.1, lastT / 1000)) * 3.6;
 
             selectedTrack.samples = [...recordedTuples];
             selectedTrack.totalDurationMs = lastT;
@@ -1589,7 +1634,7 @@
             await dbSaveTrack(selectedTrack);
             await refreshTracksFromDB(selectedTrack.id);
             closeFinishModal();
-            showToast('השיא האישי החדש נשמר כרכב המוקלט (Ghost) הבא שלך!');
+            showToast('השיא החדש נשמר כרכב המוקלט (Ghost) הבא!');
         }
 
         function closeFinishModal() {
@@ -1597,7 +1642,7 @@
         }
 
         /* =========================================================================
-           9. RECORDING NEW ROUTE (HIGH-RATE CAPTURE)
+           9. HIGH-FREQUENCY NEW ROUTE RECORDING
         ========================================================================= */
         function handleRecordButton() {
             if (runState === 'racing' || runState === 'countdown') {
@@ -1629,24 +1674,23 @@
             lastFramePerf = runStartPerf;
             lastSampleSavedMs = -9999;
 
-            if (lMap && recPolylineLayer) lMap.removeLayer(recPolylineLayer);
-            if (mapProvider === 'leaflet' && lMap) {
-                recPolylineLayer = L.polyline([], { color: '#ef4444', weight: 6, opacity: 0.7 }).addTo(lMap);
+            if (map && liveRecPolyline) map.removeLayer(liveRecPolyline);
+            if (map) {
+                liveRecPolyline = L.polyline([], { color: '#ef4444', weight: 6, opacity: 0.72 }).addTo(map);
             }
 
             if (currentMode === 'gps') {
-                if (gpsWatchId === null) startIdleGpsStandby();
-                showToast(`מקליט GPS חי בקצב ${samplingHz} Hz... סע בדרך שלך!`);
+                if (gpsWatchId === null) startGpsWatcher();
+                rafId = requestAnimationFrame(gpsHighRateRecordingLoop);
+                showToast(`מקליט נסיעת GPS בקצב ${samplingHz} Hz...`);
             } else {
-                // Simulation free-drive recording around Kiryat Tiv'on
                 liveCarPos = { lat: 32.7215, lng: 35.1240, heading: 65 };
                 rafId = requestAnimationFrame(simRecordingLoop);
-                showToast(`מקליט מסלול סימולציה בקצב ${samplingHz} Hz...`);
+                showToast(`מקליט מסלול דמו בקצב ${samplingHz} Hz...`);
             }
         }
 
         function onGpsRecordingFix(fix) {
-            const elapsedMs = performance.now() - runStartPerf;
             if (recordedTuples.length > 0) {
                 const prev = recordedTuples[recordedTuples.length - 1];
                 const step = haversineMeters(prev[1], prev[2], fix.lat, fix.lng);
@@ -1659,11 +1703,23 @@
             liveCarPos.lng = fix.lng;
             liveSpeedKmh = fix.speedKmh;
             if (liveSpeedKmh > liveMaxSpeedKmh) liveMaxSpeedKmh = liveSpeedKmh;
+        }
 
+        function gpsHighRateRecordingLoop(nowPerf) {
+            if (runState !== 'recording') return;
+            const elapsedMs = nowPerf - runStartPerf;
             const intervalMs = 1000 / samplingHz;
-            if (elapsedMs - lastSampleSavedMs >= intervalMs || recordedTuples.length === 0) {
+
+            if (latestGpsFix && (elapsedMs - lastSampleSavedMs >= intervalMs || recordedTuples.length === 0)) {
                 pushRecordedSample(elapsedMs);
             }
+
+            updateCarsOnMap(liveCarPos, null);
+            document.getElementById('hudElapsed').textContent = formatMsClock(elapsedMs);
+            document.getElementById('hudMySpeed').textContent = Math.round(liveSpeedKmh);
+            document.getElementById('hudDistCovered').textContent = Math.round(liveDistM);
+
+            rafId = requestAnimationFrame(gpsHighRateRecordingLoop);
         }
 
         function simRecordingLoop(nowPerf) {
@@ -1706,8 +1762,8 @@
                 Math.round(liveCarPos.heading || 0)
             ]);
             lastSampleSavedMs = elapsedMs;
-            if (recPolylineLayer && mapProvider === 'leaflet') {
-                recPolylineLayer.addLatLng([liveCarPos.lat, liveCarPos.lng]);
+            if (liveRecPolyline) {
+                liveRecPolyline.addLatLng([liveCarPos.lat, liveCarPos.lng]);
             }
             updateStorageMonitorUI();
         }
@@ -1718,13 +1774,13 @@
             setRunStateBadge('idle');
             playBeep(440, 0.16);
 
-            document.getElementById('btnRecordToggleText').textContent = 'הקלט מסלול נסיעה חדש';
+            document.getElementById('btnRecordToggleText').textContent = 'הקלט מסלול חדש';
             document.getElementById('btnRecordToggle').classList.remove('bg-red-700', 'border-red-500');
             document.getElementById('recordDot').classList.remove('animate-rec', 'bg-white');
 
             if (recordedTuples.length < 5 || liveDistM < 15) {
-                showToast('ההקלטה קצרה מדי (נדרשים לפחות 15 מטרים)', 'warn');
-                if (recPolylineLayer && lMap) lMap.removeLayer(recPolylineLayer);
+                showToast('ההקלטה קצרה מדי (נדרשים לפחות 15 מטרים של תנועה)', 'warn');
+                if (liveRecPolyline && map) map.removeLayer(liveRecPolyline);
                 return;
             }
 
@@ -1753,22 +1809,22 @@
             };
 
             await dbSaveTrack(trackObj);
-            if (recPolylineLayer && lMap) lMap.removeLayer(recPolylineLayer);
+            if (liveRecPolyline && map) map.removeLayer(liveRecPolyline);
             document.getElementById('inputTrackName').value = '';
             document.getElementById('saveRecPanel').classList.add('hidden');
             await refreshTracksFromDB(trackObj.id);
-            showToast(`המסלול "${name}" נשמר ב-IndexedDB!`);
+            showToast(`המסלול "${name}" נשמר בהצלחה!`);
         }
 
         function cancelSaveRecording() {
             recordedTuples = [];
-            if (recPolylineLayer && lMap) lMap.removeLayer(recPolylineLayer);
+            if (liveRecPolyline && map) map.removeLayer(liveRecPolyline);
             document.getElementById('saveRecPanel').classList.add('hidden');
             updateStorageMonitorUI();
         }
 
         /* =========================================================================
-           10. UI TELEMETRY & SECOND-BY-SECOND TABLE RENDERING
+           10. TELEMETRY HUD & SECOND-BY-SECOND TABLE RENDERERS
         ========================================================================= */
         function resetTelemetryDisplays() {
             document.getElementById('hudElapsed').textContent = '00:00.00';
@@ -1854,18 +1910,18 @@
             const tr = document.createElement('tr');
             tr.className = 'hover:bg-slate-900/60 transition-colors';
             tr.innerHTML = `
-                <td class="py-2 px-3 font-bold text-slate-200">${secNum} שנ'</td>
+                <td class="py-2 px-3 font-bold text-slate-200">${secNum}s</td>
                 <td class="py-2 px-3 text-red-300/80">${gDist.toFixed(1)} מ' <span class="text-slate-500">|</span> ${Math.round(gSpd)} קמ"ש</td>
                 <td class="py-2 px-3 text-white font-bold">${myDistM.toFixed(1)} מ' <span class="text-slate-500">|</span> ${Math.round(mySpeedKmh)} קמ"ש</td>
-                <td class="py-2 px-3 font-bold ${ahead ? 'text-emerald-400' : 'text-rose-400'}">${gapM >= 0 ? '+' : ''}${gapM.toFixed(1)} מ'</td>
-                <td class="py-2 px-3 font-bold ${timeDeltaSec <= 0 ? 'text-emerald-400' : 'text-rose-400'}">${timeDeltaSec > 0 ? '+' : ''}${timeDeltaSec.toFixed(2)}s</td>
+                <td class="py-2 px-3 font-bold ${ahead ? 'text-emerald-400' : 'text-rose-400'}" dir="ltr">${gapM >= 0 ? '+' : ''}${gapM.toFixed(1)}m</td>
+                <td class="py-2 px-3 font-bold ${timeDeltaSec <= 0 ? 'text-emerald-400' : 'text-rose-400'}" dir="ltr">${timeDeltaSec > 0 ? '+' : ''}${timeDeltaSec.toFixed(2)}s</td>
             `;
             tbody.prepend(tr);
             document.getElementById('secRowsCount').textContent = `${secNum} שניות`;
         }
 
         /* =========================================================================
-           11. TRACK MANAGER: SELECT, RENAME, DELETE, EXPORT JSON, IMPORT JSON
+           11. TRACKS MANAGER & JSON IMPORT/EXPORT
         ========================================================================= */
         async function refreshTracksFromDB(preferId = null) {
             allTracks = await dbGetAllTracks();
@@ -1875,6 +1931,9 @@
                 allTracks = [demo];
             }
             allTracks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            const totalBytes = JSON.stringify(allTracks).length;
+            document.getElementById('statTotalDbUsage').textContent = `${(totalBytes / 1024).toFixed(1)} KB (${allTracks.length})`;
 
             const savedActiveId = preferId || localStorage.getItem('gr_active_track');
             selectedTrack = allTracks.find(t => t.id === savedActiveId) || allTracks[0];
@@ -1886,7 +1945,7 @@
 
         function activateTrack(id, notify = true) {
             if (runState !== 'idle') {
-                showToast('עצור את המרוץ הפעיל לפני החלפת מסלול', 'warn');
+                showToast('עצור את המרוץ לפני החלפת מסלול', 'warn');
                 return;
             }
             const found = allTracks.find(t => t.id === id);
@@ -1900,7 +1959,7 @@
 
             renderTrackOnMap(found);
             renderTrackManagerList();
-            if (notify) showToast(`נבחר מסלול: ${found.name}`);
+            if (notify) showToast(`מסלול פעיל: ${found.name}`);
         }
 
         function renderTrackManagerList() {
@@ -1955,7 +2014,7 @@
                 box.appendChild(item);
             });
 
-            lucide.createIcons();
+            if (window.lucide) lucide.createIcons();
         }
 
         async function removeTrack(id, ev) {
@@ -1963,7 +2022,7 @@
             if (runState !== 'idle') return;
             await dbDeleteTrack(id);
             await refreshTracksFromDB();
-            showToast('המסלול נמחק מ-IndexedDB');
+            showToast('המסלול נמחק');
         }
 
         function exportTrackJson(id, ev) {
@@ -1979,7 +2038,7 @@
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast('קובץ המסלול יוצא בהצלחה (.json)');
+            showToast('קובץ המסלול הורד (.json)');
         }
 
         function importTrackJson(event) {
@@ -1990,7 +2049,7 @@
                 try {
                     const parsed = JSON.parse(e.target.result);
                     if (!parsed.samples || !Array.isArray(parsed.samples) || parsed.samples.length < 2) {
-                        showToast('קובץ JSON לא תקין למסלול Ghost Racer', 'error');
+                        showToast('קובץ JSON לא תקין', 'error');
                         return;
                     }
                     parsed.id = 'imp-' + Date.now();
@@ -2008,84 +2067,7 @@
         }
 
         /* =========================================================================
-           12. OPTIONAL NATIVE GOOGLE MAPS API SWITCHER
-        ========================================================================= */
-        function openMapSettingsModal() {
-            document.getElementById('inputGmapsKey').value = localStorage.getItem('gr_gmaps_key') || '';
-            document.getElementById('mapSettingsModal').classList.remove('hidden');
-        }
-
-        function closeMapSettingsModal() {
-            document.getElementById('mapSettingsModal').classList.add('hidden');
-        }
-
-        function applyGoogleMapsKey() {
-            const key = document.getElementById('inputGmapsKey').value.trim();
-            if (!key) {
-                showToast('הזן מפתח Google Maps API תקין או בחר במפת ברירת המחדל', 'warn');
-                return;
-            }
-            localStorage.setItem('gr_gmaps_key', key);
-            closeMapSettingsModal();
-            loadNativeGoogleMaps(key);
-        }
-
-        function resetToLeafletMap() {
-            localStorage.removeItem('gr_gmaps_key');
-            mapProvider = 'leaflet';
-            document.getElementById('googleMapContainer').classList.add('hidden');
-            document.getElementById('mapContainer').classList.remove('hidden');
-            closeMapSettingsModal();
-            initLeafletMap();
-            if (lMap) setTimeout(() => lMap.invalidateSize(), 100);
-            if (selectedTrack) renderTrackOnMap(selectedTrack);
-            showToast('חזרת למפת הרחובות המובנית');
-        }
-
-        function loadNativeGoogleMaps(apiKey) {
-            showToast('טוען את Google Maps JS API...');
-            window.gm_authFailure = () => {
-                showToast('מפתח Google Maps נדחה — חוזר למפת ברירת המחדל', 'error');
-                resetToLeafletMap();
-            };
-
-            if (window.google && window.google.maps) {
-                activateNativeGoogleMapInstance();
-                return;
-            }
-
-            const script = document.createElement('script');
-            script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=he&region=IL`;
-            script.async = true;
-            script.onload = () => activateNativeGoogleMapInstance();
-            script.onerror = () => {
-                showToast('שגיאה בטעינת Google Maps — חוזר למפת ברירת מחדל', 'error');
-                resetToLeafletMap();
-            };
-            document.head.appendChild(script);
-        }
-
-        function activateNativeGoogleMapInstance() {
-            mapProvider = 'google';
-            document.getElementById('mapContainer').classList.add('hidden');
-            const gDiv = document.getElementById('googleMapContainer');
-            gDiv.classList.remove('hidden');
-
-            gMap = new google.maps.Map(gDiv, {
-                center: { lat: 32.7185, lng: 35.1250 },
-                zoom: 15,
-                mapTypeControl: false,
-                streetViewControl: false,
-                fullscreenControl: false
-            });
-            gCurrentCarMarker = null;
-            gGhostCarMarker = null;
-            if (selectedTrack) renderTrackOnMap(selectedTrack);
-            showToast('מחובר כעת ל-Google Maps מקורי!');
-        }
-
-        /* =========================================================================
-           13. HELPERS, STATUS BADGES & INITIALIZATION
+           12. UTILITIES & INITIALIZATION
         ========================================================================= */
         function setRunStateBadge(state) {
             const pill = document.getElementById('runStatePill');
@@ -2141,23 +2123,18 @@
                 icon.setAttribute('data-lucide', 'check-circle-2');
                 icon.className = 'w-5 h-5 text-red-400 shrink-0';
             }
-            lucide.createIcons();
+            if (window.lucide) lucide.createIcons();
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => banner.classList.add('hidden'), 3400);
         }
 
-        window.onload = async () => {
+        window.addEventListener('load', async () => {
             document.getElementById('selectHz').value = String(samplingHz);
             updateSoundUI();
             updateStorageMonitorUI();
-            initLeafletMap();
+            initFreeLeafletMap();
             await refreshTracksFromDB();
-
-            const savedGKey = localStorage.getItem('gr_gmaps_key');
-            if (savedGKey) {
-                loadNativeGoogleMaps(savedGKey);
-            }
-        };
+        });
     </script>
 </body>
 </html>

@@ -236,6 +236,55 @@
       background: #0f172a; color: #fff; border-radius: 6px; text-decoration: none;
       display: inline-flex; align-items: center;
     }
+    /* === משיכת מחירים לפי דרישה (GitHub Actions) וניהול סניפים === */
+    .market-bar {
+      display: flex; align-items: center; gap: 6px; margin-bottom: 10px;
+    }
+    button.btn-fetch-market {
+      flex: 1; padding: 10px 12px; font-size: 14px; font-weight: 700;
+      background: #0f766e; color: #fff; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button.btn-fetch-market:active { background: #115e59; }
+    button.btn-fetch-market:disabled { background: #64748b; cursor: wait; }
+    button.btn-branches {
+      width: auto; padding: 10px 12px; font-size: 13px; font-weight: 700;
+      background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 9px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .market-status {
+      display: none; font-size: 12px; padding: 7px 10px; border-radius: 8px;
+      margin-bottom: 10px; line-height: 1.4;
+    }
+    .market-status.info { display: block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .market-status.ok { display: block; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .market-status.warn { display: block; background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+    .market-tag {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      background: #ecfeff; color: #0e7490; border: 1px solid #a5f3fc;
+      padding: 0 5px; border-radius: 4px; margin-left: 3px;
+    }
+    .branch-form-grid {
+      display: grid; grid-template-columns: 1fr 0.75fr; gap: 7px; margin-bottom: 8px;
+    }
+    .branch-form-grid select, .branch-form-grid input, .gh-input {
+      font-size: 15px; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; width: 100%; background: #fff;
+    }
+    .branch-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 6px; border-bottom: 1px solid #f1f5f9; font-size: 14px;
+    }
+    .branch-row:last-child { border-bottom: none; }
+    .branch-meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .branch-ok { color: #15803d; font-weight: 600; }
+    .branch-err { color: #b91c1c; font-weight: 600; }
+    .modal-section-title {
+      font-size: 13px; font-weight: 800; color: #334155;
+      margin: 14px 0 8px; padding-top: 12px; border-top: 1px solid #e2e8f0;
+    }
+    .gh-grid { display: grid; grid-template-columns: 1.6fr 0.8fr; gap: 7px; margin-bottom: 8px; }
+    .help-note { font-size: 12px; color: #64748b; line-height: 1.45; margin: 6px 0 10px; }
+
 
 
 
@@ -547,6 +596,12 @@
       </div>
     </div>
 
+    <div class="market-bar">
+      <button type="button" id="fetchMarketBtn" class="btn-fetch-market">🔄 הבא מחירים מהרשתות</button>
+      <button type="button" id="openBranchesBtn" class="btn-branches">🏪 סניפים (<span id="branchesCountBadge">0</span>)</button>
+    </div>
+    <div id="marketStatusBox" class="market-status"></div>
+
     <form id="keepAddForm" class="keep-add-row">
       <div class="ac-wrap">
         <input id="keepInput" class="has-clear" placeholder="הוסף פריט לרשימה (למשל חלב, במבה)..." autocomplete="off">
@@ -725,6 +780,58 @@
     </div>
   </div>
 
+
+  <!-- חלונית ניהול סניפים והגדרות משיכת מחירים (GitHub Actions) -->
+  <div id="marketModal" class="history-modal">
+    <div class="history-sheet">
+      <div class="history-header">
+        <div>
+          <h3 class="history-title">🏪 הסניפים שלי ומשיכת מחירים</h3>
+          <div class="history-sub">בחירת סניפים דינמית להשוואת מחירי אמת לפי ברקוד</div>
+        </div>
+        <button type="button" id="closeMarketModalBtn" class="close-sheet-btn" title="סגור">✕</button>
+      </div>
+
+      <div class="branch-form-grid">
+        <select id="branchChainSel" aria-label="רשת שיווק">
+          <option value="shufersal">שופרסל</option>
+          <option value="ramilevy">רמי לוי</option>
+          <option value="yohananof">יוחננוף</option>
+          <option value="osherad">אושר עד</option>
+          <option value="victory">ויקטורי</option>
+          <option value="mahsanei_hashuk">מחסני השוק</option>
+          <option value="hazi_hinam">חצי חינם</option>
+          <option value="carrefour">קרפור</option>
+          <option value="tivtaam">טיב טעם</option>
+          <option value="keshet">קשת טעמים</option>
+          <option value="freshmarket">פרשמרקט</option>
+          <option value="doralon">דור אלון</option>
+        </select>
+        <input id="branchStoreId" type="text" inputmode="numeric" placeholder="מס' סניף">
+      </div>
+      <div style="display:flex; gap:7px; margin-bottom:10px;">
+        <input id="branchLabel" class="gh-input" placeholder="שם לתצוגה (למשל: שופרסל נשר)" style="flex:1;">
+        <button type="button" id="addBranchBtn" style="width:auto; padding:0 14px; font-size:14px;">+ הוסף</button>
+      </div>
+
+      <div id="branchesListEl"></div>
+
+      <div class="modal-section-title">⚙️ חיבור ל-GitHub Actions (הגדרה חד-פעמית)</div>
+      <div class="gh-grid">
+        <input id="ghRepoInput" class="gh-input" dir="ltr" placeholder="owner/repo (למשל zivbrachia/prices)">
+        <input id="ghBranchInput" class="gh-input" dir="ltr" placeholder="main">
+      </div>
+      <input id="ghTokenInput" class="gh-input" type="password" dir="ltr" placeholder="GitHub Fine-grained Token (Actions + Contents)" autocomplete="off">
+      <div class="help-note">
+        הטוקן נשמר רק במכשיר שלך (לא נשלח ל-Google Sheets). בלחיצה על <strong>הבא מחירים</strong> האפליקציה מפעילה את הסקריפט החינמי ב-GitHub, עוקבת אחריו ומרטיטה בסיום.
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="saveGhCfgBtn" style="flex:1;">שמור הגדרות</button>
+        <button type="button" id="enableNotifBtn" class="btn-small" style="padding:10px 12px;">🔔 התראה בסיום</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // Google Sheets + Drive API (הרשאת drive.file בלבד — גישה רק לגיליון של האפליקציה)
@@ -733,8 +840,16 @@
     const SPREADSHEET_NAME = 'מעקב מחירים';
     const SHEET_TAB_NAME = 'מחירים';
     const SHOP_TAB_NAME = 'רשימת קניות';
+    const BRANCHES_TAB_NAME = 'סניפים';
     const SHEET_HEADERS = ['תאריך', 'מק"ט', 'תיאור', 'מחיר', 'מיקום', 'מבצע', 'משקל/נפח'];
     const SHOP_HEADERS = ['פריט', 'מק"ט', 'נמצא', 'עודכן'];
+    const BRANCHES_HEADERS = ['רשת', 'מספר סניף', 'שם לתצוגה'];
+    const CHAIN_LABELS = {
+      shufersal: 'שופרסל', ramilevy: 'רמי לוי', yohananof: 'יוחננוף',
+      osherad: 'אושר עד', victory: 'ויקטורי', mahsanei_hashuk: 'מחסני השוק',
+      hazi_hinam: 'חצי חינם', carrefour: 'קרפור', tivtaam: 'טיב טעם',
+      keshet: 'קשת טעמים', freshmarket: 'פרשמרקט', doralon: 'דור אלון'
+    };
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
     const STORAGE_KEY = 'price_tracker_records';
@@ -745,12 +860,19 @@
     const LAST_LOC_KEY = 'price_tracker_last_location';
     const CAMERA_ID_KEY = 'price_tracker_camera_id';
     const COMPARE_URL_KEY = 'price_tracker_compare_url_tpl';
+    const BRANCHES_STORAGE_KEY = 'price_tracker_branches';
+    const MARKET_PRICES_KEY = 'price_tracker_market_prices';
+    const GH_CFG_KEY = 'price_tracker_gh_cfg';
     const DEFAULT_COMPARE_URL_TPL = 'https://www.pricez.co.il/Search?q={q}';
 
     const CHART_COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626', '#0891b2', '#ca8a04', '#db2777'];
 
     let records = [];
     let shoppingList = [];
+    let branches = [];
+    let marketPrices = { updatedAt: '', branches: [], prices: {} };
+    let isFetchingMarket = false;
+    let pollTimer = null;
     let editingIndex = null;
     let currentTab = 'shop';
     let itemsFilterMode = 'all'; // 'all' | 'incomplete'
@@ -852,6 +974,13 @@
       if (saved) records = JSON.parse(saved).map(normalizeRecord).filter(Boolean);
       const savedShop = localStorage.getItem(SHOP_STORAGE_KEY);
       if (savedShop) shoppingList = JSON.parse(savedShop).map(normalizeShopItem).filter(Boolean);
+      const savedBranches = localStorage.getItem(BRANCHES_STORAGE_KEY);
+      if (savedBranches) branches = JSON.parse(savedBranches).filter(b => b && b.chain && b.storeId);
+      const savedMarket = localStorage.getItem(MARKET_PRICES_KEY);
+      if (savedMarket) {
+        const parsedM = JSON.parse(savedMarket);
+        if (parsedM && typeof parsedM === 'object') marketPrices = { updatedAt: '', branches: [], prices: {}, ...parsedM };
+      }
       spreadsheetId = localStorage.getItem(SHEET_ID_KEY) || null;
       const savedTok = sessionStorage.getItem(TOKEN_STORAGE_KEY);
       if (savedTok) {
@@ -889,6 +1018,22 @@
     const shopModeListBtn = document.getElementById('shopModeListBtn');
     const shopModeSplitBtn = document.getElementById('shopModeSplitBtn');
     const compareCfgBtn = document.getElementById('compareCfgBtn');
+    const fetchMarketBtn = document.getElementById('fetchMarketBtn');
+    const openBranchesBtn = document.getElementById('openBranchesBtn');
+    const branchesCountBadge = document.getElementById('branchesCountBadge');
+    const marketStatusBox = document.getElementById('marketStatusBox');
+    const marketModal = document.getElementById('marketModal');
+    const closeMarketModalBtn = document.getElementById('closeMarketModalBtn');
+    const branchChainSel = document.getElementById('branchChainSel');
+    const branchStoreId = document.getElementById('branchStoreId');
+    const branchLabel = document.getElementById('branchLabel');
+    const addBranchBtn = document.getElementById('addBranchBtn');
+    const branchesListEl = document.getElementById('branchesListEl');
+    const ghRepoInput = document.getElementById('ghRepoInput');
+    const ghBranchInput = document.getElementById('ghBranchInput');
+    const ghTokenInput = document.getElementById('ghTokenInput');
+    const saveGhCfgBtn = document.getElementById('saveGhCfgBtn');
+    const enableNotifBtn = document.getElementById('enableNotifBtn');
     const keepActiveList = document.getElementById('keepActiveList');
     const keepCheckedSection = document.getElementById('keepCheckedSection');
     const keepCheckedTitle = document.getElementById('keepCheckedTitle');
@@ -1400,6 +1545,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
         localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(shoppingList));
+        localStorage.setItem(BRANCHES_STORAGE_KEY, JSON.stringify(branches));
       } catch (e) {}
       if (markDirty) setDirty(true);
     }
@@ -1599,6 +1745,58 @@
       });
       return merged;
     }
+    async function ensureTabExists(id, tabName) {
+      const metaRes = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}?fields=sheets.properties.title`);
+      if (!metaRes.ok) return false;
+      const meta = await metaRes.json();
+      const exists = (meta.sheets || []).some(s => s.properties && s.properties.title === tabName);
+      if (exists) return true;
+      const addRes = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}:batchUpdate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: [{
+            addSheet: {
+              properties: { title: tabName, rightToLeft: true, gridProperties: { frozenRowCount: 1 } }
+            }
+          }]
+        })
+      });
+      return addRes.ok;
+    }
+
+    async function readBranchesSheet(id) {
+      const range = encodeURIComponent(`'${BRANCHES_TAB_NAME}'!A:C`);
+      const res = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${range}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const out = [];
+      (data.values || []).forEach((row, idx) => {
+        if (!Array.isArray(row) || row.every(c => !String(c ?? '').trim())) return;
+        const c0 = String(row[0] ?? '').trim();
+        if (idx === 0 && (c0 === 'רשת' || c0.toLowerCase() === 'chain')) return;
+        const storeId = String(row[1] ?? '').trim();
+        const label = String(row[2] ?? '').trim() || `${CHAIN_LABELS[c0] || c0} ${storeId}`;
+        if (c0 && storeId) out.push({ chain: c0, storeId, label });
+      });
+      return out;
+    }
+
+    async function writeBranchesSheet(id, list) {
+      const ok = await ensureTabExists(id, BRANCHES_TAB_NAME);
+      if (!ok) return;
+      const clearRange = encodeURIComponent(`'${BRANCHES_TAB_NAME}'!A:C`);
+      await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${clearRange}:clear`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+      );
+      const putRange = encodeURIComponent(`'${BRANCHES_TAB_NAME}'!A1`);
+      const values = [BRANCHES_HEADERS, ...list.map(b => [b.chain, b.storeId, b.label])];
+      await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${putRange}?valueInputOption=RAW`,
+        { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) }
+      );
+    }
 
     function mergeUnique(remoteList, localList) {
       const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? (r.promoDetail || '1') : '0'}|${r.weight || ''}`;
@@ -1636,11 +1834,13 @@
         try {
           await writeSpreadsheet(spreadsheetId, records);
           await writeShopSheet(spreadsheetId, shoppingList);
+          if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
         } catch (e) {
           if (e.message === 'TOKEN_EXPIRED' || e.message === 'SHEETS_API_DISABLED') throw e;
           spreadsheetId = await createSpreadsheet();
           await writeSpreadsheet(spreadsheetId, records);
           await writeShopSheet(spreadsheetId, shoppingList);
+          if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
         }
         try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
         setDirty(false);
@@ -1669,6 +1869,7 @@
           try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
           const sheetRecords = await readSpreadsheet(spreadsheetId);
           const sheetShop = await readShopSheet(spreadsheetId);
+          const sheetBranches = await readBranchesSheet(spreadsheetId);
 
           if (isDirty() && records.length > 0) {
             records = mergeUnique(sheetRecords, records);
@@ -1689,6 +1890,19 @@
           } else {
             await writeShopSheet(spreadsheetId, shoppingList);
           }
+          if (sheetBranches === null) {
+            if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
+          } else if (isDirty() && branches.length > 0) {
+            const seenB = new Set(sheetBranches.map(b => `${b.chain}|${b.storeId}`));
+            const mergedB = [...sheetBranches];
+            branches.forEach(b => { if (!seenB.has(`${b.chain}|${b.storeId}`)) mergedB.push(b); });
+            branches = mergedB;
+            await writeBranchesSheet(spreadsheetId, branches);
+          } else if (sheetBranches.length > 0 || branches.length === 0) {
+            branches = sheetBranches;
+          } else {
+            await writeBranchesSheet(spreadsheetId, branches);
+          }
           saveLocal(false);
           setDirty(false);
         } else {
@@ -1696,11 +1910,13 @@
           try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
           await writeSpreadsheet(spreadsheetId, records);
           await writeShopSheet(spreadsheetId, shoppingList);
+          if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
           setDirty(false);
         }
 
         updateAutocomplete();
         render();
+        renderBranchesUI();
         renderShoppingList();
         applyDefaultLocation(false);
         updateShopStoreUI();
@@ -2890,12 +3106,14 @@
           if (partial.length) hist = partial;
         }
       }
-      if (!hist.length) return null;
-      const cheapest = hist.reduce((min, p) => p.numPrice < min.numPrice ? p : min, hist[0]);
-      const latest = hist[hist.length - 1];
-      const weight = latest.weight || [...hist].reverse().find(p => p.weight)?.weight || '';
-      const sku = item.sku || [...hist].reverse().find(p => p.sku)?.sku || '';
-      return { cheapest, latest, weight, sku, count: hist.length };
+      const sku = item.sku || (hist.length ? ([...hist].reverse().find(p => p.sku)?.sku || '') : '');
+      const mEntries = getMarketEntriesForSku(sku);
+      const combined = [...hist, ...mEntries];
+      if (!combined.length) return null;
+      const cheapest = combined.reduce((min, p) => p.numPrice < min.numPrice ? p : min, combined[0]);
+      const latest = hist.length ? hist[hist.length - 1] : mEntries[0];
+      const weight = (hist.length ? (hist[hist.length - 1].weight || [...hist].reverse().find(p => p.weight)?.weight) : '') || '';
+      return { cheapest, latest, weight, sku, count: combined.length, hasMarket: mEntries.length > 0 };
     }
 
     function addToShoppingList(name, sku = '') {
@@ -2988,10 +3206,12 @@
         const cheapPromo = info.cheapest.promo ? ` <span class="k-promo">🏷️ ${escapeHtml(getPromoLabel(info.cheapest))}</span>` : '';
         const per100 = formatPer100(info.latest.price, info.weight);
         const per100Html = per100 ? ` · ${per100}` : '';
+        const cheapMkt = info.cheapest.isMarket ? '<span class="market-tag">🌐</span>' : '';
+        const latestMkt = info.latest.isMarket ? '<span class="market-tag">🌐</span>' : '';
         if (info.cheapest.numPrice !== info.latest.numPrice) {
-          expectHtml = `הכי זול: <strong>${formatPrice(info.cheapest.numPrice)} ₪</strong> (${escapeHtml(info.cheapest.location || '')})${cheapPromo} · אחרון: ${formatPrice(info.latest.numPrice)} ₪${per100Html}`;
+          expectHtml = `הכי זול: ${cheapMkt}<strong>${formatPrice(info.cheapest.numPrice)} ₪</strong> (${escapeHtml(info.cheapest.location || '')})${cheapPromo} · אחרון: ${latestMkt}${formatPrice(info.latest.numPrice)} ₪${per100Html}`;
         } else {
-          expectHtml = `צפי: <strong>${formatPrice(info.latest.numPrice)} ₪</strong> (${escapeHtml(info.latest.location || '')})${cheapPromo}${per100Html}`;
+          expectHtml = `צפי: ${latestMkt}<strong>${formatPrice(info.latest.numPrice)} ₪</strong> (${escapeHtml(info.latest.location || '')})${cheapPromo}${per100Html}`;
         }
       }
 
@@ -3285,7 +3505,7 @@
           if (partial.length) hist = partial;
         }
       }
-      // מחיר אחרון (עדכני ביותר) בכל חנות עבור המוצר
+      // מחיר אחרון (עדכני ביותר) בכל חנות — משלב היסטוריה אישית + מחירי שוק עדכניים מהרשתות
       const byStore = new Map();
       let foundSku = item.sku || '';
       hist.forEach(p => {
@@ -3293,6 +3513,16 @@
         const loc = (p.location || '').trim();
         if (!loc) return;
         byStore.set(loc, p);
+      });
+      const mEntries = getMarketEntriesForSku(foundSku);
+      mEntries.forEach(mp => {
+        const loc = (mp.location || '').trim();
+        if (!loc) return;
+        const existing = byStore.get(loc);
+        // מחיר שוק מעודכן גובר אם אין רשומה אישית או אם הוא עדכני יותר
+        if (!existing || mp.ts >= existing.ts) {
+          byStore.set(loc, mp);
+        }
       });
       return { byStore, sku: foundSku };
     }
@@ -3409,7 +3639,7 @@
             <button type="button" class="keep-check-btn" aria-label="סמן נמצא"></button>
             <div class="keep-body">
               <div class="keep-title">${escapeHtml(it.name)}</div>
-              <div class="keep-expect"><strong>${formatPrice(rec.numPrice)} ₪</strong>${promoHtml}${saveHtml}</div>
+              <div class="keep-expect">${rec.isMarket ? '<span class="market-tag">🌐</span>' : ''}<strong>${formatPrice(rec.numPrice)} ₪</strong>${promoHtml}${saveHtml}</div>
             </div>
             <div class="keep-actions">
               <button type="button" class="keep-icon-btn price-log" title="עדכן מחיר">₪</button>
@@ -3469,13 +3699,346 @@
       render();
     };
 
+
+    // =========================================================================
+    // משיכת מחירים לפי דרישה (GitHub Actions) + ניהול סניפים דינמי + רטט והתראה
+    // =========================================================================
+    function getMarketEntriesForSku(sku) {
+      const code = cleanField(sku);
+      if (!code || !marketPrices || !marketPrices.prices) return [];
+      const storeMap = marketPrices.prices[code] || marketPrices.prices[code.replace(/^0+/, '')];
+      if (!storeMap || typeof storeMap !== 'object') return [];
+      const out = [];
+      Object.entries(storeMap).forEach(([storeLabel, info]) => {
+        const numPrice = parseFloat(String(info.price ?? '').replace(',', '.'));
+        if (isNaN(numPrice)) return;
+        out.push({
+          date: info.updatedAt || '',
+          sku: code,
+          desc: info.name || '',
+          price: String(numPrice),
+          location: storeLabel,
+          promo: false,
+          promoDetail: '',
+          weight: '',
+          numPrice,
+          ts: parseDateMs(info.updatedAt || '', Date.now()),
+          isMarket: true
+        });
+      });
+      return out;
+    }
+
+    function detectDefaultGhRepo() {
+      try {
+        const host = window.location.hostname || '';
+        const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
+        if (host.endsWith('.github.io')) {
+          const owner = host.replace('.github.io', '');
+          const repo = pathParts[0] || `${owner}.github.io`;
+          return `${owner}/${repo}`;
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function getGhCfg() {
+      let cfg = { repo: detectDefaultGhRepo(), branch: 'main', token: '' };
+      try {
+        const saved = localStorage.getItem(GH_CFG_KEY);
+        if (saved) cfg = { ...cfg, ...JSON.parse(saved) };
+      } catch (e) {}
+      if (!cfg.repo) cfg.repo = detectDefaultGhRepo();
+      if (!cfg.branch) cfg.branch = 'main';
+      return cfg;
+    }
+
+    function saveGhCfg(cfg) {
+      try { localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    }
+
+    function setMarketStatus(type, text) {
+      if (!text) {
+        marketStatusBox.className = 'market-status';
+        marketStatusBox.textContent = '';
+        return;
+      }
+      marketStatusBox.className = 'market-status ' + type;
+      marketStatusBox.textContent = text;
+    }
+
+    function renderMarketSummaryStatus() {
+      if (isFetchingMarket) return;
+      if (marketPrices && marketPrices.updatedAt) {
+        const d = new Date(marketPrices.updatedAt);
+        const ts = isNaN(d.getTime())
+          ? marketPrices.updatedAt
+          : d.toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const matchedCodes = Object.keys(marketPrices.prices || {}).length;
+        const okCount = (marketPrices.branches || []).filter(b => b.status === 'ok').length;
+        const totalB = (marketPrices.branches || []).length;
+        setMarketStatus('ok', `🌐 מחירי רשתות עודכנו (${ts}) · ${matchedCodes} מוצרים מ-${okCount}/${totalB} סניפים`);
+      } else {
+        setMarketStatus('', '');
+      }
+    }
+
+    function renderBranchesUI() {
+      branchesCountBadge.textContent = branches.length;
+      const statusMap = new Map();
+      (marketPrices.branches || []).forEach(b => statusMap.set(`${b.chain}|${b.storeId}`, b));
+
+      if (!branches.length) {
+        branchesListEl.innerHTML = '<div class="empty" style="padding:10px 0;">עדיין לא הוגדרו סניפים. הוסף למעלה רשת ומספר סניף.</div>';
+        return;
+      }
+
+      branchesListEl.innerHTML = '';
+      branches.forEach((b, idx) => {
+        const st = statusMap.get(`${b.chain}|${b.storeId}`);
+        let stHtml = '';
+        if (st) {
+          stHtml = st.status === 'ok'
+            ? `<span class="branch-ok">✓ ${st.matched} מוצרים</span>`
+            : `<span class="branch-err">⚠️ ${escapeHtml(st.error || 'שגיאה')}</span>`;
+        }
+        const row = document.createElement('div');
+        row.className = 'branch-row';
+        row.innerHTML = `
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700;">${escapeHtml(b.label)}</div>
+            <div class="branch-meta">${escapeHtml(CHAIN_LABELS[b.chain] || b.chain)} · סניף ${escapeHtml(b.storeId)} ${stHtml ? '· ' + stHtml : ''}</div>
+          </div>
+          <button type="button" class="icon-btn del-btn" title="הסר סניף">✕</button>
+        `;
+        row.querySelector('.del-btn').onclick = () => {
+          branches.splice(idx, 1);
+          persistAndSync();
+          renderBranchesUI();
+        };
+        branchesListEl.appendChild(row);
+      });
+    }
+
+    function openMarketModal() {
+      const cfg = getGhCfg();
+      ghRepoInput.value = cfg.repo || '';
+      ghBranchInput.value = cfg.branch || 'main';
+      ghTokenInput.value = cfg.token || '';
+      renderBranchesUI();
+      marketModal.classList.add('open');
+    }
+
+    function closeMarketModal() {
+      marketModal.classList.remove('open');
+    }
+
+    openBranchesBtn.onclick = openMarketModal;
+    closeMarketModalBtn.onclick = closeMarketModal;
+    marketModal.addEventListener('click', (e) => { if (e.target === marketModal) closeMarketModal(); });
+
+    addBranchBtn.onclick = () => {
+      const chain = branchChainSel.value;
+      const storeId = cleanField(branchStoreId.value);
+      if (!storeId) { branchStoreId.focus(); return; }
+      const label = cleanField(branchLabel.value) || `${CHAIN_LABELS[chain] || chain} ${storeId}`;
+      const exists = branches.some(b => b.chain === chain && b.storeId === storeId);
+      if (exists) {
+        showToast('הסניף הזה כבר ברשימה');
+        return;
+      }
+      branches.push({ chain, storeId, label });
+      branchStoreId.value = '';
+      branchLabel.value = '';
+      persistAndSync();
+      renderBranchesUI();
+      showToast(`✓ נוסף סניף: ${label}`);
+    };
+
+    saveGhCfgBtn.onclick = () => {
+      const repo = cleanField(ghRepoInput.value).replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+      const branch = cleanField(ghBranchInput.value) || 'main';
+      const token = cleanField(ghTokenInput.value);
+      saveGhCfg({ repo, branch, token });
+      showToast('✓ הגדרות GitHub נשמרו במכשיר');
+      closeMarketModal();
+    };
+
+    enableNotifBtn.onclick = async () => {
+      if (!('Notification' in window)) {
+        alert('הדפדפן לא תומך בהתראות מערכת.');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') showToast('🔔 התראות הופעלו!');
+      else showToast('ההתראות לא אושרו בדפדפן');
+    };
+
+    function notifyMarketDone(msg) {
+      if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+      showToast(msg);
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        try {
+          new Notification('מעקב מחירים', { body: msg, icon: 'icon-192.png' });
+        } catch (e) {}
+      }
+    }
+
+    function collectAllBarcodes() {
+      const set = new Set();
+      shoppingList.forEach(it => { if (it.sku) set.add(it.sku.trim()); });
+      records.forEach(r => { if (r.sku) set.add(r.sku.trim()); });
+      return [...set].filter(Boolean);
+    }
+
+    async function loadMarketPricesFile(fromGitHubApi = false) {
+      try {
+        let data = null;
+        if (fromGitHubApi) {
+          const cfg = getGhCfg();
+          if (cfg.repo && cfg.token) {
+            const apiUrl = `https://api.github.com/repos/${cfg.repo}/contents/market-prices.json?ref=${encodeURIComponent(cfg.branch || 'main')}&t=${Date.now()}`;
+            const res = await fetch(apiUrl, {
+              headers: {
+                'Authorization': `Bearer ${cfg.token}`,
+                'Accept': 'application/vnd.github.raw+json'
+              }
+            });
+            if (res.ok) data = await res.json();
+          }
+        }
+        if (!data) {
+          const res = await fetch(`./market-prices.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) data = await res.json();
+        }
+        if (data && typeof data === 'object' && data.prices) {
+          marketPrices = { updatedAt: '', branches: [], prices: {}, ...data };
+          try { localStorage.setItem(MARKET_PRICES_KEY, JSON.stringify(marketPrices)); } catch (e) {}
+          renderMarketSummaryStatus();
+          renderBranchesUI();
+          renderShoppingList();
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    async function triggerMarketFetch() {
+      if (isFetchingMarket) return;
+      const cfg = getGhCfg();
+      if (!branches.length || !cfg.repo || !cfg.token) {
+        openMarketModal();
+        showToast(!branches.length ? 'הוסף קודם לפחות סניף אחד' : 'הגדר קודם את ה-GitHub Token');
+        return;
+      }
+      const barcodes = collectAllBarcodes();
+      if (!barcodes.length) {
+        showToast('אין עדיין ברקודים שמורים לבדיקה');
+        return;
+      }
+
+      isFetchingMarket = true;
+      fetchMarketBtn.disabled = true;
+      fetchMarketBtn.textContent = '⏳ שולח בקשה...';
+      setMarketStatus('info', `⏳ מפעיל משיכת מחירים ל-${barcodes.length} ברקודים ב-${branches.length} סניפים...`);
+
+      const dispatchStartedAt = Date.now() - 5000;
+
+      try {
+        const dispatchUrl = `https://api.github.com/repos/${cfg.repo}/actions/workflows/fetch-prices.yml/dispatches`;
+        const res = await fetch(dispatchUrl, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${cfg.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            ref: cfg.branch || 'main',
+            inputs: {
+              barcodes: JSON.stringify(barcodes),
+              branches: JSON.stringify(branches)
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const errTxt = await res.text();
+          throw new Error(res.status === 401 || res.status === 403
+            ? 'שגיאת הרשאה ב-GitHub Token (ודא הרשאת Actions: Read & Write)'
+            : `שגיאת GitHub (${res.status}): ${errTxt.slice(0, 80)}`);
+        }
+
+        fetchMarketBtn.textContent = '⏳ מעדכן מחירים...';
+        setMarketStatus('info', '⏳ הסקריפט רץ ב-GitHub... בודק מחירים מהסניפים (~30–60 שניות)');
+
+        let attempts = 0;
+        const maxAttempts = 36; // עד 3 דקות
+        const poll = async () => {
+          attempts++;
+          try {
+            const runsUrl = `https://api.github.com/repos/${cfg.repo}/actions/workflows/fetch-prices.yml/runs?event=workflow_dispatch&per_page=3&t=${Date.now()}`;
+            const rRes = await fetch(runsUrl, {
+              headers: {
+                'Authorization': `Bearer ${cfg.token}`,
+                'Accept': 'application/vnd.github+json'
+              }
+            });
+            if (rRes.ok) {
+              const rData = await rRes.json();
+              const recentRun = (rData.workflow_runs || []).find(run => new Date(run.created_at).getTime() >= dispatchStartedAt);
+              if (recentRun) {
+                if (recentRun.status === 'completed') {
+                  isFetchingMarket = false;
+                  fetchMarketBtn.disabled = false;
+                  fetchMarketBtn.textContent = '🔄 הבא מחירים מהרשתות';
+                  if (recentRun.conclusion === 'success') {
+                    await loadMarketPricesFile(true);
+                    const matchedCnt = Object.keys(marketPrices.prices || {}).length;
+                    notifyMarketDone(`✓ המחירים עודכנו! נמצאו ${matchedCnt} מוצרים`);
+                  } else {
+                    setMarketStatus('warn', `⚠️ הריצה הסתיימה עם שגיאה (${recentRun.conclusion}). בדוק בלשונית Actions ב-GitHub.`);
+                  }
+                  return;
+                } else {
+                  setMarketStatus('info', `⏳ הסקריפט רץ (${recentRun.status === 'in_progress' ? 'מוריד קבצי רשתות' : 'ממתין לתור'})...`);
+                }
+              }
+            }
+          } catch (e) {}
+
+          if (attempts >= maxAttempts) {
+            isFetchingMarket = false;
+            fetchMarketBtn.disabled = false;
+            fetchMarketBtn.textContent = '🔄 הבא מחירים מהרשתות';
+            await loadMarketPricesFile(true);
+            setMarketStatus('warn', 'הזמן הקצוב לבדיקה הסתיים — לחץ שוב כדי לרענן תוצאות.');
+            return;
+          }
+          pollTimer = setTimeout(poll, 5000);
+        };
+
+        pollTimer = setTimeout(poll, 4500);
+      } catch (err) {
+        isFetchingMarket = false;
+        fetchMarketBtn.disabled = false;
+        fetchMarketBtn.textContent = '🔄 הבא מחירים מהרשתות';
+        setMarketStatus('warn', `⚠️ ${err.message}`);
+      }
+    }
+
+    fetchMarketBtn.onclick = triggerMarketFetch;
+
     searchEl.oninput = () => { syncClearBtns(); render(); };
     updateAutocomplete();
     render();
+    renderBranchesUI();
+    renderMarketSummaryStatus();
     renderShoppingList();
     updateSheetLink();
     applyDefaultLocation(false);
     updateShopStoreUI();
+    loadMarketPricesFile(false);
 
     if (hasValidToken()) {
       initialSheetSync();

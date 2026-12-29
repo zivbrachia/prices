@@ -20,15 +20,16 @@
     /* טאבים להפרדה בין מסך הכנסה למסך פריטים */
     .nav-tabs {
       position: sticky; top: 8px; z-index: 40;
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      display: grid; grid-template-columns: 1.15fr 0.9fr 1fr; gap: 5px;
       background: #e2e8f0; padding: 5px; border-radius: 12px;
       margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
     .nav-tab {
-      background: transparent; color: #475569; padding: 10px 8px;
-      font-size: 15px; font-weight: 700; border-radius: 9px;
-      display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: transparent; color: #475569; padding: 10px 6px;
+      font-size: 14px; font-weight: 700; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
       transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
     }
     .nav-tab:active { background: rgba(255,255,255,0.6); }
     .nav-tab.active {
@@ -52,6 +53,191 @@
       white-space: nowrap;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    /* === מסך קניות (חוויית Google Keep) === */
+    body.has-quickbar { padding-bottom: 145px; }
+    .store-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+      border-radius: 10px; margin-bottom: 10px; font-size: 13px; color: #475569;
+    }
+    .store-strip-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+    .store-pill-btn {
+      width: auto; padding: 5px 10px; font-size: 13px; font-weight: 700;
+      background: #eff6ff; color: #1d4ed8; border-radius: 999px;
+      border: 1px solid #bfdbfe; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .store-picker-box {
+      display: none; margin-bottom: 10px; padding: 10px;
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+    }
+    .store-picker-box.open { display: block; }
+    .store-picker-row { display: flex; gap: 6px; align-items: stretch; }
+    .store-picker-row .ac-wrap { flex: 1; min-width: 0; }
+    .store-picker-row button.btn-store-ok {
+      width: auto; padding: 0 14px; font-size: 14px; background: #0f172a; flex-shrink: 0;
+    }
+
+    .keep-add-row { display: flex; gap: 6px; align-items: stretch; margin-bottom: 10px; }
+    .keep-add-row .ac-wrap { flex: 1; min-width: 0; }
+    .keep-add-row input { border: 2px solid #cbd5e1; }
+    .keep-add-row input:focus { border-color: transparent; }
+    button.keep-add-btn {
+      width: auto; padding: 0 16px; font-size: 22px; font-weight: 800;
+      background: #2563eb; color: #fff; border-radius: 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .keep-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 4px; border-bottom: 1px solid #f1f5f9;
+      transition: background 0.12s;
+    }
+    .keep-row:last-child { border-bottom: none; }
+    .keep-row.checked { opacity: 0.62; }
+    .keep-check-btn {
+      width: 28px; height: 28px; padding: 0; border-radius: 8px; flex-shrink: 0;
+      background: #fff; border: 2px solid #94a3b8; color: transparent;
+      display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800;
+    }
+    .keep-check-btn.checked {
+      background: #16a34a; border-color: #16a34a; color: #fff;
+    }
+    .keep-body { flex: 1; min-width: 0; cursor: pointer; }
+    .keep-title { font-size: 16px; font-weight: 600; color: #0f172a; word-break: break-word; line-height: 1.3; }
+    .keep-row.checked .keep-title { text-decoration: line-through; color: #64748b; }
+    .keep-expect { font-size: 12px; color: #64748b; margin-top: 3px; line-height: 1.35; }
+    .keep-expect strong { color: #15803d; }
+    .keep-expect .k-promo { color: #b45309; font-weight: 600; }
+    .keep-actions { display: flex; align-items: center; gap: 1px; flex-shrink: 0; }
+    .keep-icon-btn {
+      width: auto; padding: 6px 7px; background: none; color: #64748b;
+      font-size: 15px; border-radius: 6px; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .keep-icon-btn:active { background: #f1f5f9; }
+    .keep-icon-btn.price-log { color: #15803d; font-weight: 800; }
+    .keep-icon-btn.del { color: #ef4444; }
+
+    .keep-checked-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 14px; padding: 8px 4px 6px; border-top: 1px dashed #cbd5e1;
+      font-size: 13px; font-weight: 700; color: #64748b;
+    }
+    .btn-clear-checked {
+      width: auto; padding: 5px 10px; font-size: 12px; font-weight: 600;
+      background: #fee2e2; color: #b91c1c; border-radius: 7px;
+    }
+
+    /* סרגל צף לא-חוסם לעדכון מחיר מהיר מיד אחרי סימון לעגלה */
+    .quick-price-bar {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%) translateY(130%);
+      width: calc(100% - 20px); max-width: 580px;
+      background: #0f172a; color: #f8fafc; border-radius: 14px;
+      padding: 10px 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35);
+      z-index: 900; transition: transform 0.22s ease; pointer-events: none;
+    }
+    .quick-price-bar.open { transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .qp-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; font-size: 13px;
+    }
+    .qp-name { font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qp-hint { font-size: 11px; color: #94a3b8; white-space: nowrap; flex-shrink: 0; }
+    .qp-close {
+      width: auto; padding: 2px 8px; background: rgba(255,255,255,0.12);
+      color: #cbd5e1; font-size: 13px; border-radius: 6px; flex-shrink: 0;
+    }
+    .qp-row { display: flex; gap: 6px; align-items: stretch; }
+    .qp-row input {
+      flex: 1; min-width: 0; padding: 10px; font-size: 16px;
+      background: #fff; color: #0f172a; border: none; border-radius: 8px;
+    }
+    .qp-promo-btn {
+      width: auto; padding: 0 12px; background: #334155; color: #e2e8f0;
+      font-size: 16px; border-radius: 8px; flex-shrink: 0;
+    }
+    .qp-promo-btn.active { background: #f59e0b; color: #0f172a; }
+    .qp-save-btn {
+      width: auto; padding: 0 16px; background: #22c55e; color: #052e16;
+      font-size: 15px; font-weight: 800; border-radius: 8px; flex-shrink: 0;
+    }
+    .qp-bundle {
+      display: none; grid-template-columns: 1fr auto 1.2fr; gap: 6px;
+      align-items: center; margin-top: 7px;
+    }
+    .qp-bundle.open { display: grid; }
+    .qp-bundle input { padding: 8px 10px; font-size: 14px; background: #fff; color: #0f172a; border: none; border-radius: 7px; }
+    .qp-bundle span { font-size: 13px; font-weight: 700; color: #fcd34d; text-align: center; }
+
+    /* פילטר Back-Office במסך פריטים */
+    .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .filter-chip {
+      width: auto; padding: 6px 11px; font-size: 12px; font-weight: 700;
+      border-radius: 999px; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
+    }
+    .filter-chip.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .filter-chip.warn-chip.active { background: #d97706; border-color: #d97706; color: #fff; }
+    .cart-add-btn { color: #16a34a; }
+    .cart-add-btn.in-cart { color: #94a3b8; }
+    /* === חלוקה לחנויות לפי מחיר + השוואת ברקוד === */
+    .shop-view-toggle {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+      background: #f1f5f9; padding: 4px; border-radius: 10px;
+      margin-bottom: 10px; border: 1px solid #e2e8f0;
+    }
+    .shop-view-btn {
+      background: transparent; color: #475569; padding: 7px 8px;
+      font-size: 13px; font-weight: 700; border-radius: 7px;
+    }
+    .shop-view-btn.active {
+      background: #fff; color: #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+    .split-summary {
+      background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534;
+      border-radius: 10px; padding: 9px 11px; margin-bottom: 10px;
+      font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .split-summary strong { font-size: 15px; }
+    .split-store-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .split-chip {
+      width: auto; padding: 5px 10px; font-size: 12px; font-weight: 600;
+      border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #64748b;
+    }
+    .split-chip.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+    .store-group-card {
+      border: 1px solid #e2e8f0; border-radius: 11px; margin-bottom: 10px;
+      overflow: hidden; background: #fff;
+    }
+    .store-group-header {
+      background: #f8fafc; padding: 9px 11px; border-bottom: 1px solid #e2e8f0;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .store-group-title { font-size: 15px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+    .store-group-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .store-subtotal { font-weight: 800; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 999px; }
+    .btn-here {
+      width: auto; padding: 4px 9px; font-size: 12px; font-weight: 700;
+      background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 7px;
+    }
+    .store-group-body { padding: 0 8px; }
+    .save-tag {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      background: #dcfce7; color: #15803d; padding: 1px 6px; border-radius: 5px;
+      margin-right: 4px;
+    }
+    .compare-cfg-btn {
+      width: auto; padding: 5px 9px; font-size: 12px; font-weight: 600;
+      background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px;
+    }
+    .hint-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .hint-compare-btn {
+      width: auto; padding: 5px 9px; font-size: 12px; font-weight: 700;
+      background: #0f172a; color: #fff; border-radius: 6px; text-decoration: none;
+      display: inline-flex; align-items: center;
+    }
+
+
 
 
     /* סרגל Google Sheets */
@@ -330,13 +516,62 @@
     </div>
   </div>
 
-  <!-- ניווט בין מסך הכנסה למסך פריטים -->
+  <!-- ניווט: קניות (ראשי - חוויית Keep), הוספה, פריטים (Back-Office) -->
   <div class="nav-tabs" role="tablist">
-    <button type="button" id="tabAdd" class="nav-tab active" role="tab" aria-selected="true">➕ הוספה</button>
+    <button type="button" id="tabShop" class="nav-tab active" role="tab" aria-selected="true">🛒 קניות <span id="tabShopBadge" class="tab-badge">0</span></button>
+    <button type="button" id="tabAdd" class="nav-tab" role="tab" aria-selected="false">➕ הוספה</button>
     <button type="button" id="tabItems" class="nav-tab" role="tab" aria-selected="false">📋 פריטים <span id="tabItemsBadge" class="tab-badge">0</span></button>
   </div>
 
-  <div class="card view-panel active" id="formCard">
+  <!-- מסך 1: רשימת קניות חכמה (חוויית Google Keep) -->
+  <div class="card view-panel active" id="shopCard">
+    <div class="store-strip">
+      <div class="store-strip-main">
+        <span>📍 קונה ב:</span>
+        <button type="button" id="shopStorePill" class="store-pill-btn">בחר חנות</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span id="shopSummaryCount" style="font-size:12px; color:#64748b; white-space:nowrap;"></span>
+        <button type="button" id="compareCfgBtn" class="compare-cfg-btn" title="הגדר אתר השוואת מחירים (אברום)">🔗 אברום</button>
+      </div>
+    </div>
+
+    <div id="storePickerBox" class="store-picker-box">
+      <div class="store-picker-row">
+        <div class="ac-wrap">
+          <input id="shopStoreInput" class="has-clear" placeholder="שם חנות / סופר נוכחי..." autocomplete="off">
+          <button type="button" id="clearShopStoreBtn" class="clear-input-btn" title="נקה חנות">✕</button>
+          <div id="shopStoreAcList" class="ac-list"></div>
+        </div>
+        <button type="button" id="shopStoreDoneBtn" class="btn-store-ok">אישור</button>
+      </div>
+    </div>
+
+    <form id="keepAddForm" class="keep-add-row">
+      <div class="ac-wrap">
+        <input id="keepInput" class="has-clear" placeholder="הוסף פריט לרשימה (למשל חלב, במבה)..." autocomplete="off">
+        <button type="button" id="clearKeepInputBtn" class="clear-input-btn" title="נקה">✕</button>
+        <div id="keepAcList" class="ac-list"></div>
+      </div>
+      <button type="submit" class="keep-add-btn" title="הוסף לרשימה">+</button>
+    </form>
+
+    <div class="shop-view-toggle">
+      <button type="button" id="shopModeListBtn" class="shop-view-btn active">📋 רשימה אחת</button>
+      <button type="button" id="shopModeSplitBtn" class="shop-view-btn">🏪 חלוקה לחנויות</button>
+    </div>
+
+    <div id="keepActiveList"></div>
+    <div id="keepCheckedSection" style="display:none;">
+      <div class="keep-checked-header">
+        <span id="keepCheckedTitle">✓ בעגלה (0)</span>
+        <button type="button" id="clearCheckedBtn" class="btn-clear-checked">נקה מסומנים</button>
+      </div>
+      <div id="keepCheckedList"></div>
+    </div>
+  </div>
+
+  <div class="card view-panel" id="formCard">
     <form id="addForm">
       <button type="button" id="scanItemBtn" class="scan-btn" title="סרוק ברקוד להוספה">
         <span class="scan-icon">📷</span>
@@ -415,7 +650,30 @@
         <button type="button" id="clearSearchBtn" class="clear-input-btn" title="נקה חיפוש">✕</button>
       </div>
     </div>
+    <div class="filter-chips">
+      <button type="button" id="filterAllBtn" class="filter-chip active">הכל</button>
+      <button type="button" id="filterIncompleteBtn" class="filter-chip warn-chip">⚠️ להשלמה <span id="incompleteBadge">0</span></button>
+    </div>
     <div id="list"></div>
+  </div>
+
+  <!-- סרגל צף לא-חוסם לעדכון מחיר מהיר מיד לאחר סימון מוצר לעגלה -->
+  <div id="quickPriceBar" class="quick-price-bar" aria-live="polite">
+    <div class="qp-top">
+      <span id="qpName" class="qp-name"></span>
+      <span id="qpHint" class="qp-hint"></span>
+      <button type="button" id="qpCloseBtn" class="qp-close" title="סגור">✕</button>
+    </div>
+    <div class="qp-row">
+      <input id="qpPrice" type="number" inputmode="decimal" step="0.01" placeholder="מחיר ליחידה (₪)">
+      <button type="button" id="qpPromoBtn" class="qp-promo-btn" title="מבצע / כמות">🏷️</button>
+      <button type="button" id="qpSaveBtn" class="qp-save-btn">שמור</button>
+    </div>
+    <div id="qpBundle" class="qp-bundle">
+      <input id="qpQty" type="number" inputmode="decimal" step="any" min="1" placeholder="כמות (למשל 5)">
+      <span>ב-</span>
+      <input id="qpTotal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="מחיר כולל (₪)">
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -474,23 +732,35 @@
     const GOOGLE_CLIENT_ID = '807211589239-aan7i3nij5ro5ocgv6q49s6qflcbmfbb.apps.googleusercontent.com';
     const SPREADSHEET_NAME = 'מעקב מחירים';
     const SHEET_TAB_NAME = 'מחירים';
+    const SHOP_TAB_NAME = 'רשימת קניות';
     const SHEET_HEADERS = ['תאריך', 'מק"ט', 'תיאור', 'מחיר', 'מיקום', 'מבצע', 'משקל/נפח'];
+    const SHOP_HEADERS = ['פריט', 'מק"ט', 'נמצא', 'עודכן'];
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
     const STORAGE_KEY = 'price_tracker_records';
+    const SHOP_STORAGE_KEY = 'price_tracker_shopping_list';
     const DIRTY_KEY = 'price_tracker_dirty';
     const SHEET_ID_KEY = 'price_tracker_sheet_id';
     const TOKEN_STORAGE_KEY = 'price_tracker_drive_token';
     const LAST_LOC_KEY = 'price_tracker_last_location';
     const CAMERA_ID_KEY = 'price_tracker_camera_id';
+    const COMPARE_URL_KEY = 'price_tracker_compare_url_tpl';
+    const DEFAULT_COMPARE_URL_TPL = 'https://www.pricez.co.il/Search?q={q}';
 
     const CHART_COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626', '#0891b2', '#ca8a04', '#db2777'];
 
     let records = [];
+    let shoppingList = [];
     let editingIndex = null;
-    let currentTab = 'add';
+    let currentTab = 'shop';
+    let itemsFilterMode = 'all'; // 'all' | 'incomplete'
+    let shopViewMode = 'list'; // 'list' | 'split'
+    let excludedSplitStores = new Set();
     let returnTabAfterEdit = null;
     let toastTimer = null;
+    let quickPriceTimer = null;
+    let quickPriceItem = null;
+    let qpPromoActive = false;
     let autoFilledDesc = false;
     let autoFilledSku = false;
     let autoFilledWeight = false;
@@ -564,9 +834,24 @@
       };
     }
 
+    function normalizeShopItem(it) {
+      if (!it || typeof it !== 'object') return null;
+      const name = String(it.name || '').trim();
+      if (!name) return null;
+      return {
+        id: String(it.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+        name,
+        sku: String(it.sku || '').trim(),
+        checked: Boolean(it.checked),
+        updatedAt: String(it.updatedAt || '')
+      };
+    }
+
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) records = JSON.parse(saved).map(normalizeRecord).filter(Boolean);
+      const savedShop = localStorage.getItem(SHOP_STORAGE_KEY);
+      if (savedShop) shoppingList = JSON.parse(savedShop).map(normalizeShopItem).filter(Boolean);
       spreadsheetId = localStorage.getItem(SHEET_ID_KEY) || null;
       const savedTok = sessionStorage.getItem(TOKEN_STORAGE_KEY);
       if (savedTok) {
@@ -582,11 +867,46 @@
     const driveText = document.getElementById('driveText');
     const driveBtn = document.getElementById('driveBtn');
     const openSheetLink = document.getElementById('openSheetLink');
+    const tabShop = document.getElementById('tabShop');
+    const tabShopBadge = document.getElementById('tabShopBadge');
     const tabAdd = document.getElementById('tabAdd');
     const tabItems = document.getElementById('tabItems');
     const tabItemsBadge = document.getElementById('tabItemsBadge');
+    const shopCard = document.getElementById('shopCard');
     const formCard = document.getElementById('formCard');
     const itemsCard = document.getElementById('itemsCard');
+    const shopStorePill = document.getElementById('shopStorePill');
+    const shopSummaryCount = document.getElementById('shopSummaryCount');
+    const storePickerBox = document.getElementById('storePickerBox');
+    const shopStoreInput = document.getElementById('shopStoreInput');
+    const clearShopStoreBtn = document.getElementById('clearShopStoreBtn');
+    const shopStoreAcList = document.getElementById('shopStoreAcList');
+    const shopStoreDoneBtn = document.getElementById('shopStoreDoneBtn');
+    const keepAddForm = document.getElementById('keepAddForm');
+    const keepInput = document.getElementById('keepInput');
+    const clearKeepInputBtn = document.getElementById('clearKeepInputBtn');
+    const keepAcList = document.getElementById('keepAcList');
+    const shopModeListBtn = document.getElementById('shopModeListBtn');
+    const shopModeSplitBtn = document.getElementById('shopModeSplitBtn');
+    const compareCfgBtn = document.getElementById('compareCfgBtn');
+    const keepActiveList = document.getElementById('keepActiveList');
+    const keepCheckedSection = document.getElementById('keepCheckedSection');
+    const keepCheckedTitle = document.getElementById('keepCheckedTitle');
+    const keepCheckedList = document.getElementById('keepCheckedList');
+    const clearCheckedBtn = document.getElementById('clearCheckedBtn');
+    const filterAllBtn = document.getElementById('filterAllBtn');
+    const filterIncompleteBtn = document.getElementById('filterIncompleteBtn');
+    const incompleteBadge = document.getElementById('incompleteBadge');
+    const quickPriceBar = document.getElementById('quickPriceBar');
+    const qpName = document.getElementById('qpName');
+    const qpHint = document.getElementById('qpHint');
+    const qpCloseBtn = document.getElementById('qpCloseBtn');
+    const qpPrice = document.getElementById('qpPrice');
+    const qpPromoBtn = document.getElementById('qpPromoBtn');
+    const qpSaveBtn = document.getElementById('qpSaveBtn');
+    const qpBundle = document.getElementById('qpBundle');
+    const qpQty = document.getElementById('qpQty');
+    const qpTotal = document.getElementById('qpTotal');
     const clearSearchBtn = document.getElementById('clearSearchBtn');
     const toastEl = document.getElementById('toast');
     const addForm = document.getElementById('addForm');
@@ -672,6 +992,71 @@
       const clean = String(loc || '').trim();
       if (!clean) return;
       try { localStorage.setItem(LAST_LOC_KEY, clean); } catch (e) {}
+      updateShopStoreUI();
+    }
+
+
+    // =========================================================================
+    // השוואת ברקוד מול אתר חיצוני (אברום / כתובת מותאמת)
+    // =========================================================================
+    function getCompareUrlTemplate() {
+      try {
+        const saved = localStorage.getItem(COMPARE_URL_KEY);
+        if (saved && saved.includes('{q}')) return saved;
+      } catch (e) {}
+      return DEFAULT_COMPARE_URL_TPL;
+    }
+
+    function buildCompareUrl(sku, name) {
+      const query = cleanField(sku) || cleanField(name);
+      const tpl = getCompareUrlTemplate();
+      return tpl.replace('{q}', encodeURIComponent(query));
+    }
+
+    function openExternalCompare(sku, name) {
+      const code = cleanField(sku);
+      if (code && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      const url = buildCompareUrl(sku, name);
+      window.open(url, '_blank', 'noopener');
+    }
+
+    function configureCompareSite() {
+      const current = getCompareUrlTemplate();
+      const msg =
+        'הדבק כתובת חיפוש או דף מוצר מהאתר של אברום (או כל אתר השוואה).\n' +
+        'טיפ: אפשר להדביק לינק אמיתי עם ברקוד (או להשתמש ב-{q} במקום הברקוד) והאפליקציה תהפוך אותו אוטומטית לתבנית.\n\n' +
+        'כתובת נוכחית:';
+      const input = prompt(msg, current);
+      if (input === null) return;
+      let cleaned = input.trim();
+      if (!cleaned) {
+        try { localStorage.removeItem(COMPARE_URL_KEY); } catch (e) {}
+        showToast('הוחזר לאתר ברירת המחדל');
+        renderShoppingList();
+        render();
+        return;
+      }
+      if (!/^https?:\/\//i.test(cleaned)) cleaned = 'https://' + cleaned;
+      if (!cleaned.includes('{q}')) {
+        // זיהוי אוטומטי של ברקוד (7–14 ספרות) בתוך הלינק שהודבק והחלפתו ב-{q}
+        if (/\d{7,14}/.test(cleaned)) {
+          cleaned = cleaned.replace(/\d{7,14}/, '{q}');
+        } else {
+          cleaned = cleaned + (cleaned.includes('?') ? '&q={q}' : '?q={q}');
+        }
+      }
+      try { localStorage.setItem(COMPARE_URL_KEY, cleaned); } catch (e) {}
+      showToast('✓ אתר ההשוואה עודכן');
+      renderShoppingList();
+      render();
+    }
+    compareCfgBtn.onclick = configureCompareSite;
+
+    function updateShopStoreUI() {
+      const loc = getLastLocation();
+      shopStorePill.textContent = loc ? `${loc} ▾` : 'בחר חנות ▾';
     }
 
     function showToast(msg) {
@@ -682,20 +1067,29 @@
     }
 
     function switchTab(tab) {
-      currentTab = tab === 'items' ? 'items' : 'add';
+      currentTab = (tab === 'items' || tab === 'add' || tab === 'shop') ? tab : 'shop';
+      const isShop = currentTab === 'shop';
       const isAdd = currentTab === 'add';
+      const isItems = currentTab === 'items';
+      tabShop.classList.toggle('active', isShop);
+      tabShop.setAttribute('aria-selected', String(isShop));
       tabAdd.classList.toggle('active', isAdd);
       tabAdd.setAttribute('aria-selected', String(isAdd));
-      tabItems.classList.toggle('active', !isAdd);
-      tabItems.setAttribute('aria-selected', String(!isAdd));
+      tabItems.classList.toggle('active', isItems);
+      tabItems.setAttribute('aria-selected', String(isItems));
+      shopCard.classList.toggle('active', isShop);
       formCard.classList.toggle('active', isAdd);
-      itemsCard.classList.toggle('active', !isAdd);
+      itemsCard.classList.toggle('active', isItems);
       skuAcList.classList.remove('open');
       descAcList.classList.remove('open');
       locAcList.classList.remove('open');
+      keepAcList.classList.remove('open');
+      shopStoreAcList.classList.remove('open');
+      if (!isShop) closeQuickPriceBar();
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
+    tabShop.onclick = () => switchTab('shop');
     tabAdd.onclick = () => switchTab('add');
     tabItems.onclick = () => switchTab('items');
 
@@ -706,6 +1100,8 @@
       clearLocBtn.classList.toggle('visible', locationEl.value.length > 0);
       clearWeightBtn.classList.toggle('visible', weightEl.value.length > 0);
       clearSearchBtn.classList.toggle('visible', searchEl.value.length > 0);
+      clearKeepInputBtn.classList.toggle('visible', keepInput.value.length > 0);
+      clearShopStoreBtn.classList.toggle('visible', shopStoreInput.value.length > 0);
     }
 
     function applyDefaultLocation(force = false) {
@@ -1003,6 +1399,7 @@
     function saveLocal(markDirty = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(shoppingList));
       } catch (e) {}
       if (markDirty) setDirty(true);
     }
@@ -1049,13 +1446,22 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           properties: { title: SPREADSHEET_NAME, locale: 'iw_IL' },
-          sheets: [{
-            properties: {
-              title: SHEET_TAB_NAME,
-              rightToLeft: true,
-              gridProperties: { frozenRowCount: 1 }
+          sheets: [
+            {
+              properties: {
+                title: SHEET_TAB_NAME,
+                rightToLeft: true,
+                gridProperties: { frozenRowCount: 1 }
+              }
+            },
+            {
+              properties: {
+                title: SHOP_TAB_NAME,
+                rightToLeft: true,
+                gridProperties: { frozenRowCount: 1 }
+              }
             }
-          }]
+          ]
         })
       });
       if (!res.ok) {
@@ -1101,6 +1507,99 @@
       if (!putRes.ok) throw new Error('SHEET_WRITE_FAILED');
     }
 
+    function shopListToSheetValues(list) {
+      const rows = list.map(it => [
+        it.name || '',
+        it.sku || '',
+        it.checked ? 'כן' : '',
+        it.updatedAt || ''
+      ]);
+      return [SHOP_HEADERS, ...rows];
+    }
+
+    function sheetValuesToShopList(values) {
+      if (!Array.isArray(values) || !values.length) return [];
+      const out = [];
+      values.forEach((row, idx) => {
+        if (!Array.isArray(row) || row.every(c => !String(c ?? '').trim())) return;
+        const c0 = String(row[0] ?? '').trim();
+        if (idx === 0 && (c0 === 'פריט' || c0.toLowerCase() === 'item')) return;
+        const checkedStr = String(row[2] ?? '').trim().toLowerCase();
+        out.push(normalizeShopItem({
+          name: c0,
+          sku: String(row[1] ?? '').trim(),
+          checked: checkedStr === 'כן' || checkedStr === '1' || checkedStr === 'true' || checkedStr === '✓',
+          updatedAt: String(row[3] ?? '').trim()
+        }));
+      });
+      return out.filter(Boolean);
+    }
+
+    async function ensureShopTabExists(id) {
+      const metaRes = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}?fields=sheets.properties.title`);
+      if (!metaRes.ok) return false;
+      const meta = await metaRes.json();
+      const exists = (meta.sheets || []).some(s => s.properties && s.properties.title === SHOP_TAB_NAME);
+      if (exists) return true;
+      const addRes = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}:batchUpdate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: [{
+            addSheet: {
+              properties: {
+                title: SHOP_TAB_NAME,
+                rightToLeft: true,
+                gridProperties: { frozenRowCount: 1 }
+              }
+            }
+          }]
+        })
+      });
+      return addRes.ok;
+    }
+
+    async function readShopSheet(id) {
+      const range = encodeURIComponent(`'${SHOP_TAB_NAME}'!A:D`);
+      const res = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${range}`);
+      if (!res.ok) return null; // tab may not exist yet
+      const data = await res.json();
+      return sheetValuesToShopList(data.values || []);
+    }
+
+    async function writeShopSheet(id, list) {
+      const ok = await ensureShopTabExists(id);
+      if (!ok) return;
+      const clearRange = encodeURIComponent(`'${SHOP_TAB_NAME}'!A:D`);
+      await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${clearRange}:clear`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+      );
+      const putRange = encodeURIComponent(`'${SHOP_TAB_NAME}'!A1`);
+      const values = shopListToSheetValues(list);
+      await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${putRange}?valueInputOption=RAW`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values })
+        }
+      );
+    }
+
+    function mergeShopLists(remoteList, localList) {
+      const seen = new Set(remoteList.map(i => normKey(i.name)));
+      const merged = [...remoteList];
+      localList.forEach(i => {
+        const k = normKey(i.name);
+        if (k && !seen.has(k)) {
+          seen.add(k);
+          merged.push(i);
+        }
+      });
+      return merged;
+    }
+
     function mergeUnique(remoteList, localList) {
       const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? (r.promoDetail || '1') : '0'}|${r.weight || ''}`;
       const seen = new Set(remoteList.map(keyOf));
@@ -1136,10 +1635,12 @@
         if (!spreadsheetId) spreadsheetId = await createSpreadsheet();
         try {
           await writeSpreadsheet(spreadsheetId, records);
+          await writeShopSheet(spreadsheetId, shoppingList);
         } catch (e) {
           if (e.message === 'TOKEN_EXPIRED' || e.message === 'SHEETS_API_DISABLED') throw e;
           spreadsheetId = await createSpreadsheet();
           await writeSpreadsheet(spreadsheetId, records);
+          await writeShopSheet(spreadsheetId, shoppingList);
         }
         try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
         setDirty(false);
@@ -1167,28 +1668,42 @@
           spreadsheetId = foundId;
           try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
           const sheetRecords = await readSpreadsheet(spreadsheetId);
+          const sheetShop = await readShopSheet(spreadsheetId);
 
           if (isDirty() && records.length > 0) {
             records = mergeUnique(sheetRecords, records);
-            saveLocal(false);
             await writeSpreadsheet(spreadsheetId, records);
           } else if (sheetRecords.length > 0 || records.length === 0) {
             records = sheetRecords;
-            saveLocal(false);
           } else {
             await writeSpreadsheet(spreadsheetId, records);
-            setDirty(false);
           }
+
+          if (sheetShop === null) {
+            await writeShopSheet(spreadsheetId, shoppingList);
+          } else if (isDirty() && shoppingList.length > 0) {
+            shoppingList = mergeShopLists(sheetShop, shoppingList);
+            await writeShopSheet(spreadsheetId, shoppingList);
+          } else if (sheetShop.length > 0 || shoppingList.length === 0) {
+            shoppingList = sheetShop;
+          } else {
+            await writeShopSheet(spreadsheetId, shoppingList);
+          }
+          saveLocal(false);
+          setDirty(false);
         } else {
           spreadsheetId = await createSpreadsheet();
           try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
           await writeSpreadsheet(spreadsheetId, records);
+          await writeShopSheet(spreadsheetId, shoppingList);
           setDirty(false);
         }
 
         updateAutocomplete();
         render();
+        renderShoppingList();
         applyDefaultLocation(false);
+        updateShopStoreUI();
         const timeStr = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
         setDriveUI('ok', `מסונכרן ל-Sheets (${timeStr})`, 'סנכרן עכשיו');
       } catch (err) {
@@ -1521,8 +2036,12 @@
       matchHintEl.className = 'match-hint found';
       matchHintEl.innerHTML = `
         <span>✓ אחרון: <strong>${escapeHtml(match.price)} ₪</strong>${lastPromoTxt} ב-${escapeHtml(match.location)} (${escapeHtml(match.date)})${cheapestTxt}</span>
-        <button type="button" class="hint-chart-btn">📈 גרף (${hist.length})</button>
+        <div class="hint-actions">
+          <button type="button" class="hint-compare-btn" title="השווה ברקוד באתר החיצוני">🔍 השווה</button>
+          <button type="button" class="hint-chart-btn">📈 גרף (${hist.length})</button>
+        </div>
       `;
+      matchHintEl.querySelector('.hint-compare-btn').onclick = () => openExternalCompare(match.sku, match.desc);
       matchHintEl.querySelector('.hint-chart-btn').onclick = () => openHistoryModal(match.sku, match.desc);
     }
 
@@ -1551,7 +2070,11 @@
         if (autoFilledWeight) { weightEl.value = ''; autoFilledWeight = false; }
         if (fromScan) {
           matchHintEl.className = 'match-hint new-sku';
-          matchHintEl.textContent = 'ברקוד חדש — הזן תיאור מוצר לשמירה במערכת.';
+          matchHintEl.innerHTML = `
+            <span>ברקוד חדש — הזן תיאור מוצר לשמירה במערכת.</span>
+            <button type="button" class="hint-compare-btn">🔍 בדוק מחיר</button>
+          `;
+          matchHintEl.querySelector('.hint-compare-btn').onclick = () => openExternalCompare(val, '');
         } else {
           clearHint();
         }
@@ -1900,29 +2423,34 @@
         return `${r.sku} ${r.desc} ${r.location} ${r.date} ${r.price} ${promoKeywords}`.toLowerCase().includes(q);
       };
 
+      let incompleteCount = 0;
       const groupedItems = [];
       groupsMap.forEach((entries) => {
         entries.sort((a, b) => a.ts - b.ts || a.idx - b.idx);
+        const latestRec = entries[entries.length - 1];
+        const groupDesc = [...entries].reverse().find(e => e.desc)?.desc || latestRec.desc || '';
+        const groupSku = [...entries].reverse().find(e => e.sku)?.sku || latestRec.sku || '';
+        const groupWeight = latestRec.weight || [...entries].reverse().find(e => e.weight)?.weight || '';
+        const isIncomplete = !groupSku || !groupDesc;
+        if (isIncomplete) incompleteCount++;
+
         const matchingEntries = q ? entries.filter(matchesQuery) : entries;
         if (!matchingEntries.length) return;
+        if (itemsFilterMode === 'incomplete' && !isIncomplete) return;
 
-        // מציגים את המדידה העדכנית ביותר התואמת לחיפוש, עם שם/מק"ט מעודכנים מכל הקבוצה
         const displayRec = matchingEntries[matchingEntries.length - 1];
-        const latestRec = entries[entries.length - 1];
-        const groupDesc = [...entries].reverse().find(e => e.desc)?.desc || displayRec.desc || '';
-        const groupSku = [...entries].reverse().find(e => e.sku)?.sku || displayRec.sku || '';
-        const groupWeight = displayRec.weight || [...entries].reverse().find(e => e.weight)?.weight || '';
-
         groupedItems.push({
           displayRec,
           latestRec,
           groupDesc,
           groupSku,
           groupWeight,
+          isIncomplete,
           count: entries.length
         });
       });
 
+      incompleteBadge.textContent = incompleteCount;
       // מיון מהמוצר שעודכן הכי לאחרונה לישן ביותר
       groupedItems.sort((a, b) => b.latestRec.ts - a.latestRec.ts || b.latestRec.idx - a.latestRec.idx);
 
@@ -1956,11 +2484,18 @@
               <span class="price">${escapeHtml(r.price)} ₪</span>
               ${per100Txt ? `<span class="unit-price">${per100Txt}</span>` : ''}
             </div>
+            <button type="button" class="icon-btn cart-add-btn${isOnShoppingList(titleText, g.groupSku) ? ' in-cart' : ''}" title="הוסף לרשימת הקניות">${isOnShoppingList(titleText, g.groupSku) ? '✓🛒' : '🛒'}</button>
+            <button type="button" class="icon-btn compare-item-btn" title="השווה מחיר לפי ברקוד">🔍</button>
             <button type="button" class="icon-btn chart-btn" title="גרף והיסטוריית מחירים">📈</button>
             <button type="button" class="icon-btn edit-btn" title="ערוך מדידה אחרונה">✎</button>
             <button type="button" class="icon-btn del-btn" title="מחק מדידה אחרונה">✕</button>
           </div>
         `;
+        div.querySelector('.cart-add-btn').onclick = () => {
+          addToShoppingList(titleText, g.groupSku);
+          render();
+        };
+        div.querySelector('.compare-item-btn').onclick = () => openExternalCompare(g.groupSku, titleText);
         const openHist = () => openHistoryModal(g.groupSku, g.groupDesc);
         div.querySelector('.chart-btn').onclick = openHist;
         const badgeEl = div.querySelector('.hist-badge');
@@ -2280,6 +2815,7 @@
       persistAndSync();
       updateAutocomplete();
       render();
+      renderShoppingList();
       if (!wasEditing) skuEl.focus();
     };
 
@@ -2325,11 +2861,621 @@
       reader.readAsText(file, 'utf-8');
     };
 
+
+    // =========================================================================
+    // מסך קניות חכם (חוויית Google Keep) + סרגל צף לא-חוסם לעדכון מחיר מהיר
+    // =========================================================================
+    function isOnShoppingList(name, sku = '') {
+      const nKey = normKey(name);
+      const sKey = normKey(sku);
+      return shoppingList.some(it => !it.checked && (
+        (sKey && normKey(it.sku) === sKey) || (nKey && normKey(it.name) === nKey)
+      ));
+    }
+
+    function getExpectedPriceInfo(item) {
+      let hist = getProductHistory(item.sku, item.name);
+      if (!hist.length && item.name) {
+        // התאמה גמישה גם אם נכתב שם חלקי (למשל "טונה" או "במבה")
+        const q = normKey(item.name);
+        if (q.length >= 2) {
+          const partial = [];
+          records.forEach((r, idx) => {
+            if (normKey(r.desc).includes(q)) {
+              const numPrice = parseFloat(String(r.price).replace(',', '.'));
+              if (!isNaN(numPrice)) partial.push({ ...r, idx, numPrice, ts: parseDateMs(r.date, idx) });
+            }
+          });
+          partial.sort((a, b) => a.ts - b.ts || a.idx - b.idx);
+          if (partial.length) hist = partial;
+        }
+      }
+      if (!hist.length) return null;
+      const cheapest = hist.reduce((min, p) => p.numPrice < min.numPrice ? p : min, hist[0]);
+      const latest = hist[hist.length - 1];
+      const weight = latest.weight || [...hist].reverse().find(p => p.weight)?.weight || '';
+      const sku = item.sku || [...hist].reverse().find(p => p.sku)?.sku || '';
+      return { cheapest, latest, weight, sku, count: hist.length };
+    }
+
+    function addToShoppingList(name, sku = '') {
+      const cleanName = cleanField(name);
+      if (!cleanName) return;
+      const cleanSku = cleanField(sku);
+
+      // אם כבר קיים ברשימה (אפילו מסומן) — מחזירים לראש הרשימה כפעיל
+      const existing = shoppingList.find(it =>
+        (cleanSku && normKey(it.sku) === normKey(cleanSku)) || normKey(it.name) === normKey(cleanName)
+      );
+      if (existing) {
+        existing.checked = false;
+        existing.name = cleanName;
+        if (cleanSku && !existing.sku) existing.sku = cleanSku;
+        existing.updatedAt = getToday();
+        shoppingList = [existing, ...shoppingList.filter(it => it !== existing)];
+        showToast(`🛒 "${cleanName}" הוחזר לרשימה`);
+      } else {
+        const match = cleanSku ? findBySku(cleanSku) : findByDesc(cleanName);
+        shoppingList.unshift(normalizeShopItem({
+          name: cleanName,
+          sku: cleanSku || (match ? match.sku : ''),
+          checked: false,
+          updatedAt: getToday()
+        }));
+        showToast(`🛒 "${cleanName}" נוסף לרשימה`);
+      }
+      persistAndSync();
+      renderShoppingList();
+    }
+
+    function toggleShopItem(id) {
+      const item = shoppingList.find(it => it.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
+      item.updatedAt = getToday();
+      if (item.checked) {
+        if (navigator.vibrate) navigator.vibrate(40);
+        openQuickPriceBar(item);
+      } else if (quickPriceItem && quickPriceItem.id === item.id) {
+        closeQuickPriceBar();
+      }
+      persistAndSync();
+      renderShoppingList();
+      render();
+    }
+
+    function removeShopItem(id) {
+      if (quickPriceItem && quickPriceItem.id === id) closeQuickPriceBar();
+      shoppingList = shoppingList.filter(it => it.id !== id);
+      persistAndSync();
+      renderShoppingList();
+      render();
+    }
+
+    function renderShoppingList() {
+      const activeItems = shoppingList.filter(it => !it.checked);
+      const checkedItems = shoppingList.filter(it => it.checked);
+
+      tabShopBadge.textContent = activeItems.length;
+      shopSummaryCount.textContent = activeItems.length
+        ? `נשארו ${activeItems.length}${checkedItems.length ? ` · בעגלה ${checkedItems.length}` : ''}`
+        : (checkedItems.length ? `הכל בעגלה (${checkedItems.length}) 🎉` : 'הרשימה ריקה');
+
+      keepActiveList.innerHTML = '';
+      if (!activeItems.length) {
+        keepActiveList.innerHTML = `<div class="empty">${checkedItems.length ? 'סיימת את כל הפריטים ברשימה!' : 'הרשימה ריקה — הוסף פריטים למעלה או ממסך פריטים'}</div>`;
+      } else if (shopViewMode === 'split') {
+        renderStoreSplitView(activeItems);
+      } else {
+        activeItems.forEach(it => keepActiveList.appendChild(createKeepRowEl(it)));
+      }
+
+      if (checkedItems.length) {
+        keepCheckedSection.style.display = 'block';
+        keepCheckedTitle.textContent = `✓ בעגלה (${checkedItems.length})`;
+        keepCheckedList.innerHTML = '';
+        checkedItems.forEach(it => keepCheckedList.appendChild(createKeepRowEl(it)));
+      } else {
+        keepCheckedSection.style.display = 'none';
+        keepCheckedList.innerHTML = '';
+      }
+    }
+
+    function createKeepRowEl(it) {
+      const info = getExpectedPriceInfo(it);
+      let expectHtml = '<span style="color:#94a3b8;">ללא היסטוריית מחירים עדיין</span>';
+      if (info) {
+        const cheapPromo = info.cheapest.promo ? ` <span class="k-promo">🏷️ ${escapeHtml(getPromoLabel(info.cheapest))}</span>` : '';
+        const per100 = formatPer100(info.latest.price, info.weight);
+        const per100Html = per100 ? ` · ${per100}` : '';
+        if (info.cheapest.numPrice !== info.latest.numPrice) {
+          expectHtml = `הכי זול: <strong>${formatPrice(info.cheapest.numPrice)} ₪</strong> (${escapeHtml(info.cheapest.location || '')})${cheapPromo} · אחרון: ${formatPrice(info.latest.numPrice)} ₪${per100Html}`;
+        } else {
+          expectHtml = `צפי: <strong>${formatPrice(info.latest.numPrice)} ₪</strong> (${escapeHtml(info.latest.location || '')})${cheapPromo}${per100Html}`;
+        }
+      }
+
+      const rowSku = it.sku || (info && info.sku) || '';
+
+      const row = document.createElement('div');
+      row.className = 'keep-row' + (it.checked ? ' checked' : '');
+      row.innerHTML = `
+        <button type="button" class="keep-check-btn${it.checked ? ' checked' : ''}" aria-label="סמן נמצא">${it.checked ? '✓' : ''}</button>
+        <div class="keep-body">
+          <div class="keep-title">${escapeHtml(it.name)}</div>
+          <div class="keep-expect">${expectHtml}</div>
+        </div>
+        <div class="keep-actions">
+          <button type="button" class="keep-icon-btn price-log" title="עדכן מחיר">₪</button>
+          <button type="button" class="keep-icon-btn ext-cmp" title="השווה ברקוד באתר החיצוני">🔍</button>
+          <button type="button" class="keep-icon-btn del" title="הסר מהרשימה">✕</button>
+        </div>
+      `;
+      row.querySelector('.keep-check-btn').onclick = () => toggleShopItem(it.id);
+      row.querySelector('.keep-body').onclick = () => toggleShopItem(it.id);
+      row.querySelector('.price-log').onclick = (e) => {
+        e.stopPropagation();
+        openQuickPriceBar(it, true);
+      };
+      row.querySelector('.ext-cmp').onclick = (e) => {
+        e.stopPropagation();
+        openExternalCompare(rowSku, it.name);
+      };
+      row.querySelector('.del').onclick = (e) => {
+        e.stopPropagation();
+        removeShopItem(it.id);
+      };
+      return row;
+    }
+
+    // --- סרגל צף לא-חוסם לעדכון מחיר מהיר ---
+    function resetQuickPriceTimer() {
+      if (quickPriceTimer) clearTimeout(quickPriceTimer);
+      quickPriceTimer = setTimeout(() => {
+        // לא סוגרים אם המשתמש בדיוק מקליד בתוך הסרגל
+        const active = document.activeElement;
+        if (active && quickPriceBar.contains(active)) return;
+        closeQuickPriceBar();
+      }, 8500);
+    }
+
+    function openQuickPriceBar(item, focusPrice = false) {
+      quickPriceItem = item;
+      qpPromoActive = false;
+      qpPromoBtn.classList.remove('active');
+      qpBundle.classList.remove('open');
+      qpPrice.value = '';
+      qpQty.value = '';
+      qpTotal.value = '';
+
+      const info = getExpectedPriceInfo(item);
+      qpName.textContent = `✓ ${item.name}`;
+      qpHint.textContent = info ? `אחרון: ${formatPrice(info.latest.numPrice)} ₪` : 'מחיר חדש';
+      qpPrice.placeholder = info ? `מחיר ₪ (אחרון ${formatPrice(info.latest.numPrice)})` : 'מחיר ליחידה (₪)';
+
+      quickPriceBar.classList.add('open');
+      document.body.classList.add('has-quickbar');
+      resetQuickPriceTimer();
+      if (focusPrice) setTimeout(() => qpPrice.focus(), 60);
+    }
+
+    function closeQuickPriceBar() {
+      if (quickPriceTimer) { clearTimeout(quickPriceTimer); quickPriceTimer = null; }
+      quickPriceBar.classList.remove('open');
+      document.body.classList.remove('has-quickbar');
+      quickPriceItem = null;
+    }
+
+    qpCloseBtn.onclick = closeQuickPriceBar;
+
+    qpPromoBtn.onclick = () => {
+      qpPromoActive = !qpPromoActive;
+      qpPromoBtn.classList.toggle('active', qpPromoActive);
+      qpBundle.classList.toggle('open', qpPromoActive);
+      if (!qpPromoActive) { qpQty.value = ''; qpTotal.value = ''; }
+      else qpQty.focus();
+      resetQuickPriceTimer();
+    };
+
+    function recalcQuickBundle() {
+      const q = parseFloat(String(qpQty.value || '').replace(',', '.'));
+      const t = parseFloat(String(qpTotal.value || '').replace(',', '.'));
+      if (!isNaN(q) && q > 0 && !isNaN(t) && t > 0) {
+        const unit = Math.round((t / q) * 100) / 100;
+        qpPrice.value = formatPrice(unit);
+      }
+      resetQuickPriceTimer();
+    }
+    qpQty.addEventListener('input', recalcQuickBundle);
+    qpTotal.addEventListener('input', recalcQuickBundle);
+    qpPrice.addEventListener('input', resetQuickPriceTimer);
+    qpPrice.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveQuickPrice(); } });
+
+    function saveQuickPrice() {
+      if (!quickPriceItem) return;
+      const priceStr = cleanField(qpPrice.value);
+      if (!priceStr) {
+        qpPrice.focus();
+        return;
+      }
+      const loc = getLastLocation() || 'כללי';
+      const match = quickPriceItem.sku ? findBySku(quickPriceItem.sku) : findByDesc(quickPriceItem.name);
+      const sku = quickPriceItem.sku || (match ? match.sku : '');
+      const weight = match ? (match.weight || '') : '';
+
+      let promoDetail = '';
+      if (qpPromoActive) {
+        const pq = parseFloat(String(qpQty.value || '').replace(',', '.'));
+        const pt = parseFloat(String(qpTotal.value || '').replace(',', '.'));
+        if (!isNaN(pq) && pq > 0 && !isNaN(pt) && pt > 0) {
+          promoDetail = `${formatPrice(pq)} ב-${formatPrice(pt)} ₪`;
+        }
+      }
+
+      records.push({
+        date: getToday(),
+        sku,
+        desc: quickPriceItem.name,
+        price: priceStr,
+        location: loc,
+        promo: qpPromoActive,
+        promoDetail,
+        weight
+      });
+
+      if (!quickPriceItem.checked) {
+        quickPriceItem.checked = true;
+        quickPriceItem.updatedAt = getToday();
+      }
+
+      const savedName = quickPriceItem.name;
+      closeQuickPriceBar();
+      persistAndSync();
+      render();
+      renderShoppingList();
+      showToast(`✓ נשמר: ${savedName} — ${priceStr} ₪ (${loc})`);
+    }
+    qpSaveBtn.onclick = saveQuickPrice;
+
+    // --- השלמה מהירה בהוספה לרשימת הקניות (Keep input) ---
+    function renderKeepDropdown() {
+      const q = keepInput.value.trim().toLowerCase();
+      const all = getRankedDescriptions();
+      let matches = all.filter(d => !q || d.name.toLowerCase().includes(q));
+      if (q) {
+        matches.sort((a, b) => {
+          const aS = a.name.toLowerCase().startsWith(q) ? 1 : 0;
+          const bS = b.name.toLowerCase().startsWith(q) ? 1 : 0;
+          if (aS !== bS) return bS - aS;
+          return b.count - a.count || b.lastIdx - a.lastIdx;
+        });
+      }
+      if (!matches.length || (matches.length === 1 && matches[0].name.toLowerCase() === q)) {
+        keepAcList.classList.remove('open');
+        return;
+      }
+      keepAcList.innerHTML = matches.slice(0, 7).map(d => `
+        <div class="ac-item" data-val="${escapeHtml(d.name)}" data-sku="${escapeHtml(d.sku || '')}">
+          <span class="ac-main">${escapeHtml(d.name)}</span>
+          <span class="ac-count">${d.lastPrice ? `${escapeHtml(d.lastPrice)} ₪` : ''}</span>
+        </div>
+      `).join('');
+      keepAcList.classList.add('open');
+    }
+
+    keepInput.addEventListener('focus', () => { if (records.length) renderKeepDropdown(); });
+    keepInput.addEventListener('input', () => { syncClearBtns(); renderKeepDropdown(); });
+    keepInput.addEventListener('blur', () => setTimeout(() => keepAcList.classList.remove('open'), 150));
+    keepAcList.addEventListener('pointerdown', (e) => {
+      const item = e.target.closest('.ac-item');
+      if (!item) return;
+      e.preventDefault();
+      addToShoppingList(item.dataset.val, item.dataset.sku || '');
+      keepInput.value = '';
+      syncClearBtns();
+      keepAcList.classList.remove('open');
+      keepInput.focus();
+    });
+
+    clearKeepInputBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      keepInput.value = '';
+      syncClearBtns();
+      keepInput.focus();
+      renderKeepDropdown();
+    });
+
+    keepAddForm.onsubmit = (e) => {
+      e.preventDefault();
+      const val = cleanField(keepInput.value);
+      if (!val) return;
+      addToShoppingList(val);
+      keepInput.value = '';
+      syncClearBtns();
+      keepAcList.classList.remove('open');
+      keepInput.focus();
+    };
+
+    clearCheckedBtn.onclick = () => {
+      const cnt = shoppingList.filter(it => it.checked).length;
+      if (!cnt) return;
+      shoppingList = shoppingList.filter(it => !it.checked);
+      closeQuickPriceBar();
+      persistAndSync();
+      renderShoppingList();
+      render();
+      showToast(`✓ נוקו ${cnt} פריטים מהעגלה`);
+    };
+
+    // --- בורר חנות נוכחית במסך הקניות ---
+    function renderShopStoreDropdown() {
+      const q = shopStoreInput.value.trim().toLowerCase();
+      const all = getRankedLocations();
+      const matches = all.filter(l => !q || l.name.toLowerCase().includes(q));
+      if (!matches.length || (matches.length === 1 && matches[0].name.toLowerCase() === q)) {
+        shopStoreAcList.classList.remove('open');
+        return;
+      }
+      shopStoreAcList.innerHTML = matches.slice(0, 7).map(l => `
+        <div class="ac-item" data-val="${escapeHtml(l.name)}">
+          <span class="ac-main">${escapeHtml(l.name)}</span>
+          <span class="ac-count">${l.count}</span>
+        </div>
+      `).join('');
+      shopStoreAcList.classList.add('open');
+    }
+
+    shopStorePill.onclick = () => {
+      const opening = !storePickerBox.classList.contains('open');
+      storePickerBox.classList.toggle('open', opening);
+      if (opening) {
+        shopStoreInput.value = getLastLocation();
+        syncClearBtns();
+        shopStoreInput.focus();
+        renderShopStoreDropdown();
+      }
+    };
+
+    function confirmShopStore() {
+      const val = cleanField(shopStoreInput.value);
+      if (val) {
+        saveLastLocation(val);
+        locationEl.value = val;
+        syncClearBtns();
+      }
+      storePickerBox.classList.remove('open');
+      shopStoreAcList.classList.remove('open');
+    }
+
+    shopStoreDoneBtn.onclick = confirmShopStore;
+    shopStoreInput.addEventListener('focus', renderShopStoreDropdown);
+    shopStoreInput.addEventListener('input', () => { syncClearBtns(); renderShopStoreDropdown(); });
+    shopStoreInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmShopStore(); } });
+    shopStoreInput.addEventListener('blur', () => setTimeout(() => shopStoreAcList.classList.remove('open'), 150));
+    shopStoreAcList.addEventListener('pointerdown', (e) => {
+      const item = e.target.closest('.ac-item');
+      if (!item) return;
+      e.preventDefault();
+      shopStoreInput.value = item.dataset.val;
+      confirmShopStore();
+    });
+    clearShopStoreBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      shopStoreInput.value = '';
+      syncClearBtns();
+      shopStoreInput.focus();
+      renderShopStoreDropdown();
+    });
+
+
+    // --- חלוקה חכמה של רשימת הקניות לחנויות לפי המחיר הזול ביותר ---
+    function getItemStorePrices(item) {
+      let hist = getProductHistory(item.sku, item.name);
+      if (!hist.length && item.name) {
+        const q = normKey(item.name);
+        if (q.length >= 2) {
+          const partial = [];
+          records.forEach((r, idx) => {
+            if (normKey(r.desc).includes(q)) {
+              const numPrice = parseFloat(String(r.price).replace(',', '.'));
+              if (!isNaN(numPrice)) partial.push({ ...r, idx, numPrice, ts: parseDateMs(r.date, idx) });
+            }
+          });
+          partial.sort((a, b) => a.ts - b.ts || a.idx - b.idx);
+          if (partial.length) hist = partial;
+        }
+      }
+      // מחיר אחרון (עדכני ביותר) בכל חנות עבור המוצר
+      const byStore = new Map();
+      let foundSku = item.sku || '';
+      hist.forEach(p => {
+        if (p.sku) foundSku = p.sku;
+        const loc = (p.location || '').trim();
+        if (!loc) return;
+        byStore.set(loc, p);
+      });
+      return { byStore, sku: foundSku };
+    }
+
+    function renderStoreSplitView(activeItems) {
+      const itemData = activeItems.map(it => ({ it, ...getItemStorePrices(it) }));
+
+      // איסוף כל החנויות שיש להן מחיר לפחות לפריט אחד ברשימה
+      const allStoresSet = new Set();
+      itemData.forEach(d => d.byStore.forEach((_, store) => allStoresSet.add(store)));
+      const allStores = [...allStoresSet];
+
+      if (!allStores.length) {
+        keepActiveList.innerHTML = `<div class="empty">אין עדיין מחירים שמורים לפריטים שברשימה — סמן מחיר בקנייה הראשונה והחלוקה תיבנה אוטומטית.</div>`;
+        return;
+      }
+
+      // צ'יפים לבחירת החנויות שבהן אתה מתכנן לעבור היום
+      if (allStores.length > 1) {
+        const chipsWrap = document.createElement('div');
+        chipsWrap.className = 'split-store-chips';
+        allStores.forEach(store => {
+          const isEnabled = !excludedSplitStores.has(store);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'split-chip' + (isEnabled ? ' active' : '');
+          chip.textContent = (isEnabled ? '✓ ' : '') + store;
+          chip.onclick = () => {
+            if (excludedSplitStores.has(store)) excludedSplitStores.delete(store);
+            else excludedSplitStores.add(store);
+            renderShoppingList();
+          };
+          chipsWrap.appendChild(chip);
+        });
+        keepActiveList.appendChild(chipsWrap);
+      }
+
+      const groups = new Map();
+      const unassigned = [];
+      let totalEstimated = 0;
+      let totalPotentialSavings = 0;
+
+      itemData.forEach(({ it, byStore, sku }) => {
+        const candidates = [];
+        byStore.forEach((rec, store) => {
+          if (!excludedSplitStores.has(store)) {
+            candidates.push({ store, rec });
+          }
+        });
+        if (!candidates.length) {
+          unassigned.push({ it, sku });
+          return;
+        }
+        candidates.sort((a, b) => a.rec.numPrice - b.rec.numPrice);
+        const best = candidates[0];
+        const worst = candidates[candidates.length - 1];
+        const saving = candidates.length > 1 ? Math.max(0, worst.rec.numPrice - best.rec.numPrice) : 0;
+
+        totalEstimated += best.rec.numPrice;
+        totalPotentialSavings += saving;
+
+        if (!groups.has(best.store)) groups.set(best.store, { store: best.store, items: [], subtotal: 0 });
+        const grp = groups.get(best.store);
+        grp.items.push({ it, rec: best.rec, sku, saving, worstStore: worst.store });
+        grp.subtotal += best.rec.numPrice;
+      });
+
+      // באנר סיכום חלוקה
+      if (groups.size > 0) {
+        const sumEl = document.createElement('div');
+        sumEl.className = 'split-summary';
+        const savingHtml = totalPotentialSavings >= 0.05
+          ? `<span>חיסכון משוער: <strong>${formatPrice(totalPotentialSavings)} ₪</strong></span>`
+          : `<span>${groups.size} חנויות</span>`;
+        sumEl.innerHTML = `
+          <span>סה"כ משוער: <strong>~${formatPrice(totalEstimated)} ₪</strong></span>
+          ${savingHtml}
+        `;
+        keepActiveList.appendChild(sumEl);
+      }
+
+      // מיון חנויות לפי כמות פריטים (מהגדולה לקטנה)
+      const sortedGroups = [...groups.values()].sort((a, b) => b.items.length - a.items.length || b.subtotal - a.subtotal);
+
+      sortedGroups.forEach(grp => {
+        const card = document.createElement('div');
+        card.className = 'store-group-card';
+        card.innerHTML = `
+          <div class="store-group-header">
+            <div class="store-group-title">
+              <span>🏪 ${escapeHtml(grp.store)}</span>
+              <span style="font-size:12px; font-weight:600; color:#64748b;">(${grp.items.length})</span>
+            </div>
+            <div class="store-group-meta">
+              <span class="store-subtotal">~${formatPrice(grp.subtotal)} ₪</span>
+              <button type="button" class="btn-here">📍 אני כאן</button>
+            </div>
+          </div>
+          <div class="store-group-body"></div>
+        `;
+        card.querySelector('.btn-here').onclick = () => {
+          saveLastLocation(grp.store);
+          locationEl.value = grp.store;
+          syncClearBtns();
+          showToast(`📍 חנות פעילה: ${grp.store}`);
+        };
+        const body = card.querySelector('.store-group-body');
+        grp.items.forEach(({ it, rec, sku, saving, worstStore }) => {
+          const promoHtml = rec.promo ? ` <span class="k-promo">🏷️ ${escapeHtml(getPromoLabel(rec))}</span>` : '';
+          const saveHtml = saving >= 0.1 ? `<span class="save-tag">חוסך ${formatPrice(saving)} ₪ מול ${escapeHtml(worstStore)}</span>` : '';
+          const row = document.createElement('div');
+          row.className = 'keep-row';
+          row.innerHTML = `
+            <button type="button" class="keep-check-btn" aria-label="סמן נמצא"></button>
+            <div class="keep-body">
+              <div class="keep-title">${escapeHtml(it.name)}</div>
+              <div class="keep-expect"><strong>${formatPrice(rec.numPrice)} ₪</strong>${promoHtml}${saveHtml}</div>
+            </div>
+            <div class="keep-actions">
+              <button type="button" class="keep-icon-btn price-log" title="עדכן מחיר">₪</button>
+              <button type="button" class="keep-icon-btn ext-cmp" title="השווה ברקוד באתר החיצוני">🔍</button>
+              <button type="button" class="keep-icon-btn del" title="הסר מהרשימה">✕</button>
+            </div>
+          `;
+          row.querySelector('.keep-check-btn').onclick = () => toggleShopItem(it.id);
+          row.querySelector('.keep-body').onclick = () => toggleShopItem(it.id);
+          row.querySelector('.price-log').onclick = (e) => { e.stopPropagation(); openQuickPriceBar(it, true); };
+          row.querySelector('.ext-cmp').onclick = (e) => { e.stopPropagation(); openExternalCompare(sku, it.name); };
+          row.querySelector('.del').onclick = (e) => { e.stopPropagation(); removeShopItem(it.id); };
+          body.appendChild(row);
+        });
+        keepActiveList.appendChild(card);
+      });
+
+      if (unassigned.length) {
+        const uCard = document.createElement('div');
+        uCard.className = 'store-group-card';
+        uCard.innerHTML = `
+          <div class="store-group-header">
+            <div class="store-group-title">❓ ללא מחיר בחנויות הנבחרות (${unassigned.length})</div>
+          </div>
+          <div class="store-group-body"></div>
+        `;
+        const body = uCard.querySelector('.store-group-body');
+        unassigned.forEach(({ it }) => body.appendChild(createKeepRowEl(it)));
+        keepActiveList.appendChild(uCard);
+      }
+    }
+
+    shopModeListBtn.onclick = () => {
+      shopViewMode = 'list';
+      shopModeListBtn.classList.add('active');
+      shopModeSplitBtn.classList.remove('active');
+      renderShoppingList();
+    };
+    shopModeSplitBtn.onclick = () => {
+      shopViewMode = 'split';
+      shopModeSplitBtn.classList.add('active');
+      shopModeListBtn.classList.remove('active');
+      renderShoppingList();
+    };
+
+    // --- פילטר Back-Office (הכל / להשלמה) במסך פריטים ---
+    filterAllBtn.onclick = () => {
+      itemsFilterMode = 'all';
+      filterAllBtn.classList.add('active');
+      filterIncompleteBtn.classList.remove('active');
+      render();
+    };
+    filterIncompleteBtn.onclick = () => {
+      itemsFilterMode = 'incomplete';
+      filterIncompleteBtn.classList.add('active');
+      filterAllBtn.classList.remove('active');
+      render();
+    };
+
     searchEl.oninput = () => { syncClearBtns(); render(); };
     updateAutocomplete();
     render();
+    renderShoppingList();
     updateSheetLink();
     applyDefaultLocation(false);
+    updateShopStoreUI();
 
     if (hasValidToken()) {
       initialSheetSync();

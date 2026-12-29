@@ -823,7 +823,7 @@
       </div>
       <input id="ghTokenInput" class="gh-input" type="password" dir="ltr" placeholder="GitHub Fine-grained Token (Actions + Contents)" autocomplete="off">
       <div class="help-note">
-        הטוקן נשמר רק במכשיר שלך (לא נשלח ל-Google Sheets). בלחיצה על <strong>הבא מחירים</strong> האפליקציה מפעילה את הסקריפט החינמי ב-GitHub, עוקבת אחריו ומרטיטה בסיום.
+        ההגדרות (כולל הטוקן) נשמרות במכשיר ומסתנכרנות אוטומטית ללשונית <strong>הגדרות</strong> בגיליון הפרטי שלך ב-Google Sheets — לשחזור מיידי גם אחרי ניקוי נתונים או מעבר טלפון.
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" id="saveGhCfgBtn" style="flex:1;">שמור הגדרות</button>
@@ -841,9 +841,11 @@
     const SHEET_TAB_NAME = 'מחירים';
     const SHOP_TAB_NAME = 'רשימת קניות';
     const BRANCHES_TAB_NAME = 'סניפים';
+    const SETTINGS_TAB_NAME = 'הגדרות';
     const SHEET_HEADERS = ['תאריך', 'מק"ט', 'תיאור', 'מחיר', 'מיקום', 'מבצע', 'משקל/נפח'];
     const SHOP_HEADERS = ['פריט', 'מק"ט', 'נמצא', 'עודכן'];
     const BRANCHES_HEADERS = ['רשת', 'מספר סניף', 'שם לתצוגה'];
+    const SETTINGS_HEADERS = ['מפתח', 'ערך'];
     const CHAIN_LABELS = {
       shufersal: 'שופרסל', ramilevy: 'רמי לוי', yohananof: 'יוחננוף',
       osherad: 'אושר עד', victory: 'ויקטורי', mahsanei_hashuk: 'מחסני השוק',
@@ -1193,6 +1195,7 @@
         }
       }
       try { localStorage.setItem(COMPARE_URL_KEY, cleaned); } catch (e) {}
+      persistAndSync();
       showToast('✓ אתר ההשוואה עודכן');
       renderShoppingList();
       render();
@@ -1798,6 +1801,66 @@
       );
     }
 
+    function collectLocalSettings() {
+      const cfg = getGhCfg();
+      let compareTpl = '';
+      try { compareTpl = localStorage.getItem(COMPARE_URL_KEY) || ''; } catch (e) {}
+      const out = {};
+      if (cfg.repo) out.gh_repo = cfg.repo;
+      if (cfg.branch) out.gh_branch = cfg.branch;
+      if (cfg.token) out.gh_token = cfg.token;
+      if (compareTpl) out.compare_url_tpl = compareTpl;
+      return out;
+    }
+
+    function applyMergedSettings(settingsMap) {
+      if (!settingsMap || typeof settingsMap !== 'object') return;
+      const cur = getGhCfg();
+      const nextCfg = {
+        repo: settingsMap.gh_repo || cur.repo || detectDefaultGhRepo(),
+        branch: settingsMap.gh_branch || cur.branch || 'main',
+        token: settingsMap.gh_token !== undefined ? settingsMap.gh_token : (cur.token || '')
+      };
+      saveGhCfg(nextCfg);
+      if (settingsMap.compare_url_tpl) {
+        try { localStorage.setItem(COMPARE_URL_KEY, settingsMap.compare_url_tpl); } catch (e) {}
+      }
+    }
+
+    async function readSettingsSheet(id) {
+      const range = encodeURIComponent(`'${SETTINGS_TAB_NAME}'!A:B`);
+      const res = await googleFetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${range}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const out = {};
+      (data.values || []).forEach((row, idx) => {
+        if (!Array.isArray(row) || row.every(c => !String(c ?? '').trim())) return;
+        const k = String(row[0] ?? '').trim();
+        if (idx === 0 && (k === 'מפתח' || k.toLowerCase() === 'key')) return;
+        if (k) out[k] = String(row[1] ?? '').trim();
+      });
+      return out;
+    }
+
+    async function writeSettingsSheet(id, settingsObj = null) {
+      const dataObj = settingsObj || collectLocalSettings();
+      const entries = Object.entries(dataObj).filter(([, v]) => String(v || '').trim() !== '');
+      if (!entries.length) return;
+      const ok = await ensureTabExists(id, SETTINGS_TAB_NAME);
+      if (!ok) return;
+      const clearRange = encodeURIComponent(`'${SETTINGS_TAB_NAME}'!A:B`);
+      await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${clearRange}:clear`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+      );
+      const putRange = encodeURIComponent(`'${SETTINGS_TAB_NAME}'!A1`);
+      const values = [SETTINGS_HEADERS, ...entries.map(([k, v]) => [k, v])];
+      await googleFetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}/values/${putRange}?valueInputOption=RAW`,
+        { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) }
+      );
+    }
+
     function mergeUnique(remoteList, localList) {
       const keyOf = r => `${r.date}|${r.sku}|${r.desc}|${r.price}|${r.location}|${r.promo ? (r.promoDetail || '1') : '0'}|${r.weight || ''}`;
       const seen = new Set(remoteList.map(keyOf));
@@ -1835,12 +1898,14 @@
           await writeSpreadsheet(spreadsheetId, records);
           await writeShopSheet(spreadsheetId, shoppingList);
           if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
+          await writeSettingsSheet(spreadsheetId);
         } catch (e) {
           if (e.message === 'TOKEN_EXPIRED' || e.message === 'SHEETS_API_DISABLED') throw e;
           spreadsheetId = await createSpreadsheet();
           await writeSpreadsheet(spreadsheetId, records);
           await writeShopSheet(spreadsheetId, shoppingList);
           if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
+          await writeSettingsSheet(spreadsheetId);
         }
         try { localStorage.setItem(SHEET_ID_KEY, spreadsheetId); } catch (e) {}
         setDirty(false);
@@ -1870,6 +1935,7 @@
           const sheetRecords = await readSpreadsheet(spreadsheetId);
           const sheetShop = await readShopSheet(spreadsheetId);
           const sheetBranches = await readBranchesSheet(spreadsheetId);
+          const sheetSettings = await readSettingsSheet(spreadsheetId);
 
           if (isDirty() && records.length > 0) {
             records = mergeUnique(sheetRecords, records);
@@ -1903,6 +1969,19 @@
           } else {
             await writeBranchesSheet(spreadsheetId, branches);
           }
+
+          const localSettings = collectLocalSettings();
+          if (sheetSettings === null) {
+            await writeSettingsSheet(spreadsheetId, localSettings);
+          } else {
+            const mergedSettings = isDirty()
+              ? { ...sheetSettings, ...localSettings }
+              : { ...localSettings, ...sheetSettings };
+            applyMergedSettings(mergedSettings);
+            const changed = Object.keys(mergedSettings).some(k => (sheetSettings[k] || '') !== (mergedSettings[k] || ''));
+            if (changed) await writeSettingsSheet(spreadsheetId, mergedSettings);
+          }
+
           saveLocal(false);
           setDirty(false);
         } else {
@@ -1911,6 +1990,7 @@
           await writeSpreadsheet(spreadsheetId, records);
           await writeShopSheet(spreadsheetId, shoppingList);
           if (branches.length) await writeBranchesSheet(spreadsheetId, branches);
+          await writeSettingsSheet(spreadsheetId);
           setDirty(false);
         }
 
@@ -3860,7 +3940,8 @@
       const branch = cleanField(ghBranchInput.value) || 'main';
       const token = cleanField(ghTokenInput.value);
       saveGhCfg({ repo, branch, token });
-      showToast('✓ הגדרות GitHub נשמרו במכשיר');
+      persistAndSync();
+      showToast(hasValidToken() ? '✓ ההגדרות נשמרו וסונכרנו ל-Sheets' : '✓ ההגדרות נשמרו (יסונכרנו בחיבור ל-Sheets)');
       closeMarketModal();
     };
 

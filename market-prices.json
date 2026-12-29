@@ -1,6 +1,15 @@
 {
-  "updatedAt": "",
-  "barcodesRequested": 0,
-  "branches": [],
+  "updatedAt": "2026-12-29T08:26:10Z",
+  "barcodesRequested": 15,
+  "branches": [
+    {
+      "chain": "carrefour",
+      "storeId": "677",
+      "label": "קרפור טבעון",
+      "status": "error",
+      "error": "<urlopen error timed out>",
+      "matched": 0
+    }
+  ],
   "prices": {}
 }

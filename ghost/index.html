@@ -1,1 +1,1346 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ghost Racer" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>רוח רפאים • Ghost Racer Arcade</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --glass: rgba(13, 18, 32, 0.88);
+      --glass-strong: rgba(10, 14, 26, 0.95);
+      --border: rgba(255, 255, 255, 0.13);
+      --red: #ef4444;
+      --red-glow: rgba(239, 68, 68, 0.48);
+      --green: #10b981;
+      --neon-green: #22c55e;
+      --purple: #a855f7;
+      --amber: #f59e0b;
+      --cyan: #06b6d4;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    #map {
+      position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1;
+      background: #141b2d;
+    }
+    .leaflet-control-attribution { font-size: 9px !important; opacity: 0.6; }
 
+    /* Top Bar - Mobile First */
+    .top-bar {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 8px);
+      left: 8px; right: 8px;
+      z-index: 500;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: var(--glass);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 6px 10px;
+      box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .gps-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.07); border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .gps-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .gps-dot.ok { background: var(--neon-green); box-shadow: 0 0 8px var(--neon-green); }
+    .gps-dot.err { background: var(--red); }
+    .brand-title { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.07);
+      color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 16px; padding: 0;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.active { background: rgba(239,68,68,0.22); border-color: var(--red); }
+    .install-btn {
+      height: 38px; padding: 0 10px; border-radius: 11px;
+      border: 1px solid rgba(6,182,212,0.55);
+      background: rgba(6,182,212,0.2);
+      color: #67e8f9; font-weight: 800; font-size: 12px;
+      display: none; align-items: center; gap: 4px; cursor: pointer;
+    }
+
+    /* Side Map Controls */
+    .side-controls {
+      position: fixed;
+      left: 8px;
+      top: calc(env(safe-area-inset-top, 0px) + 66px);
+      z-index: 480;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .fab-btn {
+      width: 42px; height: 42px; border-radius: 13px;
+      background: var(--glass);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+    .fab-btn.on { border-color: var(--cyan); background: rgba(6,182,212,0.22); color: #67e8f9; }
+
+    /* Battle Zoom & Event Badges */
+    .battle-pill {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 66px);
+      right: 8px;
+      z-index: 480;
+      background: rgba(239, 68, 68, 0.9);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fff; font-weight: 900; font-size: 12px;
+      padding: 6px 11px; border-radius: 999px;
+      box-shadow: 0 0 18px rgba(239,68,68,0.6);
+      display: none; align-items: center; gap: 5px;
+      animation: pulseBadge 0.9s infinite alternate;
+    }
+    @keyframes pulseBadge { from { transform: scale(1); } to { transform: scale(1.05); } }
+
+    .radar-pill {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 104px);
+      right: 8px;
+      z-index: 480;
+      background: var(--glass-strong);
+      border: 1px solid rgba(239,68,68,0.45);
+      color: #fca5a5; font-weight: 800; font-size: 12px;
+      padding: 5px 10px; border-radius: 999px;
+      display: none; align-items: center; gap: 6px;
+    }
+
+    .event-banner {
+      position: fixed;
+      top: 22%; left: 50%; transform: translate(-50%, -50%) scale(0.85);
+      z-index: 700;
+      padding: 10px 22px; border-radius: 16px;
+      font-size: 22px; font-weight: 900; letter-spacing: 0.5px;
+      text-align: center; pointer-events: none;
+      opacity: 0; transition: opacity 0.2s, transform 0.2s;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+    }
+    .event-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Countdown Overlay */
+    .countdown-overlay {
+      position: fixed; inset: 0; z-index: 800;
+      background: rgba(6, 10, 20, 0.72);
+      backdrop-filter: blur(6px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    }
+    .lights-row { display: flex; gap: 14px; }
+    .light-bulb {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.2);
+    }
+    .light-bulb.red { background: #ef4444; box-shadow: 0 0 24px #ef4444; border-color: #fca5a5; }
+    .light-bulb.green { background: #22c55e; box-shadow: 0 0 28px #22c55e; border-color: #bbf7d0; }
+    .count-num { font-size: 68px; font-weight: 900; text-shadow: 0 6px 28px rgba(0,0,0,0.8); }
+
+    /* Bottom Dock / Sheets */
+    .bottom-dock {
+      position: fixed;
+      left: 8px; right: 8px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+      z-index: 500;
+      background: var(--glass-strong);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 12px;
+      box-shadow: 0 -8px 34px rgba(0,0,0,0.55);
+      max-height: 54dvh;
+      overflow-y: auto;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .hub-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .hub-title { font-size: 15px; font-weight: 800; margin: 0; }
+    .btn-primary {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #fff; border: none; border-radius: 13px;
+      padding: 10px 14px; font-size: 13px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      box-shadow: 0 4px 16px var(--red-glow);
+    }
+    .btn-green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff; border: none; border-radius: 13px;
+      padding: 11px 16px; font-size: 14px; font-weight: 900;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      box-shadow: 0 4px 16px rgba(16,185,129,0.4);
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.08);
+      color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .track-list { display: flex; flex-direction: column; gap: 8px; }
+    .track-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer;
+    }
+    .track-card.selected { border-color: var(--red); background: rgba(239,68,68,0.11); }
+    .track-meta { min-width: 0; flex: 1; }
+    .track-name { font-size: 14px; font-weight: 800; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-sub { font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+    .track-actions { display: flex; align-items: center; gap: 6px; }
+
+    .empty-box {
+      text-align: center; padding: 14px 8px; color: var(--muted); font-size: 13px;
+    }
+
+    /* Arcade Race Cockpit */
+    .race-grid {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .delta-box {
+      text-align: center; padding: 6px 10px; border-radius: 14px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    }
+    .delta-val { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; direction: ltr; }
+    .delta-val.ahead { color: var(--neon-green); text-shadow: 0 0 12px rgba(34,197,94,0.45); }
+    .delta-val.behind { color: #f87171; text-shadow: 0 0 12px rgba(239,68,68,0.45); }
+    .delta-sub { font-size: 11px; color: var(--muted); direction: ltr; }
+
+    .stat-mini { background: rgba(255,255,255,0.04); border-radius: 12px; padding: 6px 8px; text-align: center; }
+    .stat-val { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .stat-lbl { font-size: 10px; color: var(--muted); }
+
+    /* Tug of War Bumper Bar */
+    .tug-bar {
+      position: relative; height: 12px; border-radius: 999px;
+      background: rgba(255,255,255,0.09); overflow: hidden; margin-bottom: 8px;
+      border: 1px solid var(--border);
+    }
+    .tug-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.4); }
+    .tug-dot {
+      position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%;
+      transform: translate(-50%, -50%); background: var(--red);
+      box-shadow: 0 0 8px var(--red); transition: left 0.15s linear;
+    }
+
+    /* Sectors Row */
+    .sectors-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+    .sector-chip {
+      font-size: 11px; font-weight: 800; text-align: center;
+      padding: 4px; border-radius: 8px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted);
+    }
+    .sector-chip.fast { background: rgba(168,85,247,0.22); border-color: var(--purple); color: #e9d5ff; }
+    .sector-chip.good { background: rgba(34,197,94,0.2); border-color: var(--neon-green); color: #bbf7d0; }
+    .sector-chip.slow { background: rgba(239,68,68,0.2); border-color: var(--red); color: #fecaca; }
+
+    /* Second-by-Second Telemetry Drawer */
+    .telemetry-wrap {
+      max-height: 125px; overflow-y: auto; margin-top: 8px;
+      border-top: 1px solid var(--border); padding-top: 6px; display: none;
+    }
+    .telemetry-wrap.open { display: block; }
+    table.tele-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    table.tele-table th { color: var(--muted); font-weight: 700; text-align: right; padding: 3px 4px; position: sticky; top: 0; background: #0b101e; }
+    table.tele-table td { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+    input.text-input {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.07);
+      color: var(--text); font-size: 14px; margin-bottom: 8px; outline: none;
+    }
+
+    /* Custom Map Markers */
+    .car-marker-wrap { display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .pin-icon {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.55); border: 2px solid #fff;
+    }
+    .pin-start { background: #10b981; }
+    .pin-finish { background: #111827; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="gps-pill" id="gpsPill">
+        <span class="gps-dot" id="gpsDot"></span>
+        <span id="gpsText">מחפש GPS...</span>
+      </div>
+      <span class="brand-title">Ghost Racer</span>
+    </div>
+    <div class="top-actions">
+      <button class="install-btn" id="btnInstall" title="התקן אפליקציה">📲 התקן</button>
+      <button class="icon-btn active" id="btnSound" title="צלילים">🔊</button>
+      <button class="icon-btn" id="btnExport" title="ייצוא מסלולים">⬇️</button>
+      <button class="icon-btn" id="btnImport" title="ייבוא מסלולים">📂</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none" />
+    </div>
+  </header>
+
+  <!-- Floating Map Side Controls -->
+  <div class="side-controls">
+    <button class="fab-btn on" id="btnAutoZoom" title="זום קרב אוטומטי (Z22 בחפיפה)">⚔️</button>
+    <button class="fab-btn" id="btnFitRoute" title="הצג מסלול מלא">🗺️</button>
+    <button class="fab-btn" id="btnCenterMe" title="מרכז למיקום שלי">🎯</button>
+    <button class="fab-btn" id="btnLayer" title="החלף מפה / לוויין">🛰️</button>
+  </div>
+
+  <!-- Close Battle & Radar Pills -->
+  <div class="battle-pill" id="battlePill">⚔️ קרב צמוד • Z22</div>
+  <div class="radar-pill" id="radarPill">👻 <span id="radarDist">0 מ'</span></div>
+  <div class="event-banner" id="eventBanner"></div>
+
+  <!-- Countdown Lights -->
+  <div class="countdown-overlay" id="countdownOverlay">
+    <div class="lights-row">
+      <div class="light-bulb" id="lb1"></div>
+      <div class="light-bulb" id="lb2"></div>
+      <div class="light-bulb" id="lb3"></div>
+    </div>
+    <div class="count-num" id="countNum">3</div>
+  </div>
+
+  <!-- Bottom Dock -->
+  <section class="bottom-dock">
+    <!-- PANEL 1: HUB -->
+    <div class="panel active" id="panelHub">
+      <div class="hub-header">
+        <h2 class="hub-title">🏁 מסלולי המרוץ שלי</h2>
+        <button class="btn-primary" id="btnNewTrack">+ הקלט מסלול חדש</button>
+      </div>
+      <div id="trackList" class="track-list"></div>
+    </div>
+
+    <!-- PANEL 2: RECORD NEW TRACK -->
+    <div class="panel" id="panelRecord">
+      <div class="hub-header">
+        <h2 class="hub-title" id="recTitle">🔴 הקלטת מסלול GPS חדש</h2>
+        <button class="btn-ghost" id="btnCancelRec">ביטול</button>
+      </div>
+      <input type="text" id="inputTrackName" class="text-input" placeholder="שם המסלול (למשל: בית לעבודה - בוקר)" />
+      <div class="race-grid" style="margin-bottom:10px;">
+        <div class="stat-mini">
+          <div class="stat-val" id="recTime">00:00.0</div>
+          <div class="stat-lbl">זמן</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-val" id="recDist">0 מ'</div>
+          <div class="stat-lbl">מרחק</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-val" id="recSpeed">0</div>
+          <div class="stat-lbl">קמ"ש • <span id="recKB">0 KB</span></div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-primary" id="btnStartRec" style="flex:1;">התחל הקלטה מכאן</button>
+        <button class="btn-green" id="btnStopRec" style="flex:1; display:none;">סיים ושמור מסלול</button>
+      </div>
+    </div>
+
+    <!-- PANEL 3: LIVE RACE COCKPIT -->
+    <div class="panel" id="panelRace">
+      <div class="sectors-row">
+        <div class="sector-chip" id="sec1">S1 • --</div>
+        <div class="sector-chip" id="sec2">S2 • --</div>
+        <div class="sector-chip" id="sec3">S3 • --</div>
+      </div>
+      <div class="tug-bar">
+        <div class="tug-center"></div>
+        <div class="tug-dot" id="tugDot" style="left:50%;"></div>
+      </div>
+      <div class="race-grid">
+        <div class="stat-mini">
+          <div class="stat-val" id="raceSpeed">0</div>
+          <div class="stat-lbl">קמ"ש (רוח: <span id="ghostSpeed">0</span>)</div>
+        </div>
+        <div class="delta-box">
+          <div class="delta-val" id="raceDelta">0.00s</div>
+          <div class="delta-sub" id="raceGapMeters">0.0 מ' • <span id="raceElapsed">00:00.0</span></div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-val" id="raceRemain">0 מ'</div>
+          <div class="stat-lbl">לסיום</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-ghost" id="btnToggleTele" style="flex:1;">📊 השוואה כל שנייה</button>
+        <button class="btn-green" id="btnFinishManual">🏁 סיים</button>
+        <button class="btn-ghost" id="btnAbortRace">יציאה</button>
+      </div>
+      <div class="telemetry-wrap" id="teleWrap">
+        <table class="tele-table">
+          <thead>
+            <tr><th>שנ'</th><th>מוקלט</th><th>עכשיו</th><th>פער מ'</th></tr>
+          </thead>
+          <tbody id="teleBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL 4: PODIUM & REPLAY -->
+    <div class="panel" id="panelPodium">
+      <div class="hub-header">
+        <h2 class="hub-title" id="podiumTitle">🏆 סיום מרוץ!</h2>
+        <button class="btn-ghost" id="btnBackHub">למסלולים</button>
+      </div>
+      <div class="race-grid">
+        <div class="stat-mini">
+          <div class="stat-val" id="podMyTime">00:00.0</div>
+          <div class="stat-lbl">הזמן שלך</div>
+        </div>
+        <div class="delta-box">
+          <div class="delta-val" id="podDiff">0.00s</div>
+          <div class="delta-sub">מול השיא</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-val" id="podGhostTime">00:00.0</div>
+          <div class="stat-lbl">זמן מוקלט</div>
+        </div>
+      </div>
+      <div style="margin: 8px 0;">
+        <div style="font-size:11px; color:var(--muted); margin-bottom:4px; display:flex; justify-content:space-between;">
+          <span>הילוך חוזר (כולל זום Z22 בחפיפה)</span>
+          <span id="replayTimeLbl">0.0s</span>
+        </div>
+        <input type="range" id="replaySlider" min="0" max="1000" value="0" style="width:100%;" />
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-green" id="btnSaveNewPB" style="flex:1; display:none;">💾 שמור כשיא חדש!</button>
+        <button class="btn-primary" id="btnRaceAgain" style="flex:1;">🔄 הזנק שוב</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // --- PWA Service Worker & Install Prompt ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
+    let deferredPrompt = null;
+    const btnInstall = document.getElementById('btnInstall');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnInstall.style.display = 'inline-flex';
+    });
+    btnInstall.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      btnInstall.style.display = 'none';
+    });
+
+    // --- Wake Lock so screen stays on while driving ---
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      } catch (_) {}
+    }
+    function releaseWakeLock() {
+      if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    }
+
+    // --- Web Audio Arcade Engine ---
+    let soundOn = localStorage.getItem('gr_sound') !== '0';
+    let audioCtx = null;
+    function updateSoundBtn() {
+      const b = document.getElementById('btnSound');
+      b.textContent = soundOn ? '🔊' : '🔇';
+      b.classList.toggle('active', soundOn);
+    }
+    updateSoundBtn();
+    document.getElementById('btnSound').onclick = () => {
+      soundOn = !soundOn;
+      localStorage.setItem('gr_sound', soundOn ? '1' : '0');
+      updateSoundBtn();
+      if (soundOn) playTone(660, 0.08);
+    };
+    function playTone(freq, dur = 0.12, type = 'triangle', delay = 0) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(0.16, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + dur);
+      } catch (_) {}
+    }
+    function sfxOvertake(ahead) {
+      if (ahead) { playTone(587, 0.09, 'sine', 0); playTone(880, 0.16, 'sine', 0.09); }
+      else { playTone(392, 0.1, 'sawtooth', 0); playTone(277, 0.18, 'sawtooth', 0.1); }
+    }
+    function sfxFinish(win) {
+      if (win) { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.15, 'triangle', i * 0.1)); }
+      else { [440, 392, 349].forEach((f, i) => playTone(f, 0.18, 'sine', i * 0.13)); }
+    }
+
+    // --- IndexedDB Storage (GhostRacerDB) ---
+    const DB_NAME = 'GhostRacerDB';
+    const STORE = 'tracks';
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 2);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function dbGetAll() {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = () => {
+          // Filter out any legacy demo tracks automatically
+          const clean = (req.result || []).filter(t => !t.isDemo && !String(t.id).startsWith('demo'));
+          res(clean.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
+        };
+        req.onerror = () => rej(req.error);
+      });
+    }
+    async function dbSave(track) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(track);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+    async function dbDelete(id) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    // --- Map Setup with Over-Zoom up to Z22 ---
+    const map = L.map('map', {
+      zoomControl: false,
+      maxZoom: 22,
+      minZoom: 3,
+      zoomSnap: 0.1,
+      zoomDelta: 0.5
+    }).setView([32.712, 35.128], 15);
+
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxNativeZoom: 19,
+      maxZoom: 22,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 19,
+      maxZoom: 22,
+      attribution: '© Esri'
+    });
+
+    let isSat = false;
+    document.getElementById('btnLayer').onclick = () => {
+      isSat = !isSat;
+      if (isSat) { map.removeLayer(osmLayer); satLayer.addTo(map); }
+      else { map.removeLayer(satLayer); osmLayer.addTo(map); }
+      document.getElementById('btnLayer').classList.toggle('on', isSat);
+    };
+
+    new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+
+    // --- Pure Icon SVG Markers (No Text!) ---
+    function carSvgHTML(isGhost, heading = 0) {
+      const op = isGhost ? '0.44' : '1';
+      const stroke = isGhost ? '#fecaca' : '#ffffff';
+      const dash = isGhost ? 'stroke-dasharray="3,2"' : '';
+      const glow = isGhost ? '' : 'filter: drop-shadow(0 0 8px rgba(239,68,68,0.85));';
+      return `<div style="transform: rotate(${heading}deg); transition: transform 0.08s linear; ${glow}">
+        <svg width="34" height="50" viewBox="0 0 34 50" style="opacity:${op}">
+          <rect x="6" y="4" width="22" height="42" rx="9" fill="#ef4444" stroke="${stroke}" stroke-width="2" ${dash}/>
+          <rect x="9" y="13" width="16" height="10" rx="3" fill="#0f172a"/>
+          <rect x="10" y="31" width="14" height="7" rx="2" fill="#1e293b"/>
+          <rect x="8" y="4" width="5" height="3" rx="1" fill="#fef08a"/>
+          <rect x="21" y="4" width="5" height="3" rx="1" fill="#fef08a"/>
+        </svg>
+      </div>`;
+    }
+
+    const startPinIcon = L.divIcon({
+      className: 'car-marker-wrap',
+      iconSize: [30, 30], iconAnchor: [15, 15],
+      html: `<div class="pin-icon pin-start">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M5 3v18h2v-7h12l-3-5 3-5H7V3H5z"/></svg>
+      </div>`
+    });
+
+    const finishPinIcon = L.divIcon({
+      className: 'car-marker-wrap',
+      iconSize: [30, 30], iconAnchor: [15, 15],
+      html: `<div class="pin-icon pin-finish">
+        <svg width="16" height="16" viewBox="0 0 16 16">
+          <rect x="2" y="2" width="3" height="3" fill="#fff"/><rect x="8" y="2" width="3" height="3" fill="#fff"/>
+          <rect x="5" y="5" width="3" height="3" fill="#fff"/><rect x="11" y="5" width="3" height="3" fill="#fff"/>
+          <rect x="2" y="8" width="3" height="3" fill="#fff"/><rect x="8" y="8" width="3" height="3" fill="#fff"/>
+          <rect x="2" y="2" width="1.5" height="12" fill="#ef4444"/>
+        </svg>
+      </div>`
+    });
+
+    let playerMarker = null;
+    let ghostMarker = null;
+    let routePoly = null;
+    let liveRecPoly = null;
+    let startMarker = null;
+    let finishMarker = null;
+
+    function updateCarMarker(marker, lat, lng, heading, isGhost) {
+      const icon = L.divIcon({
+        className: 'car-marker-wrap',
+        iconSize: [34, 50], iconAnchor: [17, 25],
+        html: carSvgHTML(isGhost, heading)
+      });
+      if (!marker) {
+        return L.marker([lat, lng], { icon, zIndexOffset: isGhost ? 400 : 900 }).addTo(map);
+      }
+      marker.setLatLng([lat, lng]);
+      marker.setIcon(icon);
+      return marker;
+    }
+
+    // --- Geometry Helpers ---
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (d) => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function calcBearing(lat1, lon1, lat2, lon2) {
+      const toRad = (d) => d * Math.PI / 180;
+      const toDeg = (r) => r * 180 / Math.PI;
+      const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+    function fmtTime(ms) {
+      const s = Math.max(0, ms / 1000);
+      const m = Math.floor(s / 60);
+      const rem = (s % 60).toFixed(1).padStart(4, '0');
+      return `${String(m).padStart(2, '0')}:${rem}`;
+    }
+
+    // --- Real GPS Watcher ---
+    let currentGPS = null; // {lat, lng, speedKmh, heading, acc, ts}
+    let firstFix = false;
+
+    function startGPS() {
+      if (!('geolocation' in navigator)) {
+        document.getElementById('gpsText').textContent = 'אין GPS בדפדפן';
+        document.getElementById('gpsDot').className = 'gps-dot err';
+        return;
+      }
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, speed, heading, accuracy } = pos.coords;
+          let calcSpd = (speed != null && speed >= 0) ? speed * 3.6 : 0;
+          let calcHead = (heading != null && !isNaN(heading)) ? heading : (currentGPS ? currentGPS.heading : 0);
+
+          if (currentGPS) {
+            const d = haversine(currentGPS.lat, currentGPS.lng, latitude, longitude);
+            const dt = (pos.timestamp - currentGPS.ts) / 1000;
+            if (d > 1.2) calcHead = calcBearing(currentGPS.lat, currentGPS.lng, latitude, longitude);
+            if ((speed == null || speed < 0) && dt > 0 && d < 150) calcSpd = (d / dt) * 3.6;
+          }
+
+          currentGPS = {
+            lat: latitude,
+            lng: longitude,
+            speedKmh: Math.max(0, calcSpd),
+            heading: calcHead || 0,
+            acc: Math.round(accuracy || 0),
+            ts: pos.timestamp || Date.now()
+          };
+
+          document.getElementById('gpsDot').className = 'gps-dot ok';
+          document.getElementById('gpsText').textContent = `GPS ±${currentGPS.acc}מ'`;
+
+          playerMarker = updateCarMarker(playerMarker, currentGPS.lat, currentGPS.lng, currentGPS.heading, false);
+
+          if (!firstFix) {
+            firstFix = true;
+            map.setView([currentGPS.lat, currentGPS.lng], 18);
+          }
+
+          if (appMode === 'recording' && recActive) onGPSRecordSample(currentGPS);
+        },
+        (err) => {
+          document.getElementById('gpsDot').className = 'gps-dot err';
+          document.getElementById('gpsText').textContent = err.code === 1 ? 'אשר הרשאת GPS' : 'ממתין ללוויין...';
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+      );
+    }
+    startGPS();
+
+    // --- Camera & Auto-Battle Zoom (Z22 on Overlap!) ---
+    let autoZoomOn = true;
+    const btnAutoZoom = document.getElementById('btnAutoZoom');
+    btnAutoZoom.onclick = () => {
+      autoZoomOn = !autoZoomOn;
+      btnAutoZoom.classList.toggle('on', autoZoomOn);
+    };
+    map.on('dragstart', () => {
+      if (appMode === 'racing') {
+        autoZoomOn = false;
+        btnAutoZoom.classList.remove('on');
+      }
+    });
+
+    function updateBattleCamera(pLat, pLng, gLat, gLng) {
+      const carDist = haversine(pLat, pLng, gLat, gLng);
+      const battlePill = document.getElementById('battlePill');
+      const radarPill = document.getElementById('radarPill');
+
+      if (carDist <= 8) {
+        battlePill.style.display = 'inline-flex';
+      } else {
+        battlePill.style.display = 'none';
+      }
+
+      if (carDist > 90) {
+        radarPill.style.display = 'inline-flex';
+        document.getElementById('radarDist').textContent = `${Math.round(carDist)} מ'`;
+      } else {
+        radarPill.style.display = 'none';
+      }
+
+      if (!autoZoomOn) return;
+
+      let targetZoom = 18.2;
+      let cLat = pLat, cLng = pLng;
+
+      if (carDist <= 8) {
+        // Maximum overlap battle zoom up to Z22!
+        targetZoom = carDist <= 3 ? 22 : 21.5;
+        cLat = (pLat + gLat) / 2;
+        cLng = (pLng + gLng) / 2;
+      } else if (carDist <= 25) {
+        targetZoom = 20.3;
+        cLat = (pLat + gLat) / 2;
+        cLng = (pLng + gLng) / 2;
+      } else if (carDist <= 65) {
+        targetZoom = 19.1;
+        cLat = (pLat + gLat) / 2;
+        cLng = (pLng + gLng) / 2;
+      } else {
+        targetZoom = 18.0;
+        cLat = pLat;
+        cLng = pLng;
+      }
+
+      map.setView([cLat, cLng], targetZoom, { animate: true, duration: 0.25 });
+    }
+
+    document.getElementById('btnCenterMe').onclick = () => {
+      if (currentGPS) map.setView([currentGPS.lat, currentGPS.lng], 19);
+    };
+    document.getElementById('btnFitRoute').onclick = () => {
+      if (routePoly) {
+        autoZoomOn = false;
+        btnAutoZoom.classList.remove('on');
+        map.fitBounds(routePoly.getBounds(), { padding: [55, 55], maxZoom: 19 });
+      }
+    };
+
+    // --- UI Panel Switcher ---
+    let appMode = 'hub'; // hub | recording | racing | podium
+    function showPanel(id) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+    function flashBanner(text, bg = 'rgba(16,185,129,0.92)') {
+      const el = document.getElementById('eventBanner');
+      el.textContent = text;
+      el.style.background = bg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1500);
+    }
+
+    // --- Tracks Hub ---
+    let tracks = [];
+    let selectedTrack = null;
+
+    function drawTrackOnMap(track) {
+      if (routePoly) { map.removeLayer(routePoly); routePoly = null; }
+      if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+      if (finishMarker) { map.removeLayer(finishMarker); finishMarker = null; }
+      if (!track || !track.pts || track.pts.length < 2) return;
+
+      const latlngs = track.pts.map(p => [p[1], p[2]]);
+      // Semi-transparent red recorded route as requested
+      routePoly = L.polyline(latlngs, {
+        color: '#ef4444',
+        weight: 7,
+        opacity: 0.42,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+
+      startMarker = L.marker(latlngs[0], { icon: startPinIcon, zIndexOffset: 500 }).addTo(map);
+      finishMarker = L.marker(latlngs[latlngs.length - 1], { icon: finishPinIcon, zIndexOffset: 500 }).addTo(map);
+      map.fitBounds(routePoly.getBounds(), { padding: [60, 60], maxZoom: 18.5 });
+    }
+
+    async function loadHub() {
+      tracks = await dbGetAll();
+      const container = document.getElementById('trackList');
+      container.innerHTML = '';
+      if (tracks.length === 0) {
+        container.innerHTML = `<div class="empty-box">אין מסלולים מוקלטים עדיין.<br>לחץ על <b>+ הקלט מסלול חדש</b> והתחל לנסוע!</div>`;
+        return;
+      }
+      if (!selectedTrack || !tracks.find(t => t.id === selectedTrack.id)) {
+        selectedTrack = tracks[0];
+        drawTrackOnMap(selectedTrack);
+      }
+      tracks.forEach(t => {
+        const card = document.createElement('div');
+        card.className = 'track-card' + (selectedTrack && selectedTrack.id === t.id ? ' selected' : '');
+        const distTxt = t.totalDist >= 1000 ? `${(t.totalDist/1000).toFixed(2)} ק"מ` : `${Math.round(t.totalDist)} מ'`;
+        card.innerHTML = `
+          <div class="track-meta">
+            <div class="track-name">${t.name}</div>
+            <div class="track-sub">
+              <span>⏱️ ${fmtTime(t.durationMs)}</span>
+              <span>📏 ${distTxt}</span>
+              <span>⚡ ${Math.round(t.avgSpeed || 0)} קמ"ש</span>
+            </div>
+          </div>
+          <div class="track-actions">
+            <button class="btn-green btn-race-go" style="padding:8px 12px; font-size:12px;">הזנק 🏁</button>
+            <button class="icon-btn btn-del" style="width:34px;height:34px;font-size:13px;" title="מחק">🗑️</button>
+          </div>
+        `;
+        card.onclick = (e) => {
+          if (e.target.closest('.btn-race-go') || e.target.closest('.btn-del')) return;
+          selectedTrack = t;
+          drawTrackOnMap(t);
+          loadHub();
+        };
+        card.querySelector('.btn-race-go').onclick = () => startRaceCountdown(t);
+        card.querySelector('.btn-del').onclick = async () => {
+          if (confirm(`למחוק את המסלול "${t.name}"?`)) {
+            await dbDelete(t.id);
+            if (selectedTrack && selectedTrack.id === t.id) selectedTrack = null;
+            loadHub();
+          }
+        };
+        container.appendChild(card);
+      });
+    }
+    loadHub();
+
+    // --- High-Frequency Recording Engine (10Hz interpolation + GPS) ---
+    let recActive = false;
+    let recPts = []; // [tMs, lat, lng, speedKmh, cumDist, heading]
+    let recStartTs = 0;
+    let recTotalDist = 0;
+    let recTimer = null;
+
+    document.getElementById('btnNewTrack').onclick = () => {
+      appMode = 'recording';
+      recActive = false;
+      showPanel('panelRecord');
+      document.getElementById('btnStartRec').style.display = 'inline-flex';
+      document.getElementById('btnStopRec').style.display = 'none';
+      document.getElementById('recTime').textContent = '00:00.0';
+      document.getElementById('recDist').textContent = "0 מ'";
+      document.getElementById('recSpeed').textContent = '0';
+      document.getElementById('recKB').textContent = '0 KB';
+      if (currentGPS) map.setView([currentGPS.lat, currentGPS.lng], 19);
+    };
+
+    document.getElementById('btnCancelRec').onclick = () => {
+      recActive = false;
+      clearInterval(recTimer);
+      releaseWakeLock();
+      if (liveRecPoly) { map.removeLayer(liveRecPoly); liveRecPoly = null; }
+      appMode = 'hub';
+      showPanel('panelHub');
+      if (selectedTrack) drawTrackOnMap(selectedTrack);
+    };
+
+    function pushRecSample(gps) {
+      const nowMs = Date.now() - recStartTs;
+      if (recPts.length > 0) {
+        const prev = recPts[recPts.length - 1];
+        const d = haversine(prev[1], prev[2], gps.lat, gps.lng);
+        if (d >= 0.4) recTotalDist += d;
+      }
+      recPts.push([
+        nowMs,
+        Number(gps.lat.toFixed(6)),
+        Number(gps.lng.toFixed(6)),
+        Number(gps.speedKmh.toFixed(1)),
+        Number(recTotalDist.toFixed(1)),
+        Math.round(gps.heading || 0)
+      ]);
+      if (liveRecPoly) liveRecPoly.addLatLng([gps.lat, gps.lng]);
+    }
+
+    function onGPSRecordSample(gps) {
+      pushRecSample(gps);
+      map.setView([gps.lat, gps.lng], 19, { animate: true });
+    }
+
+    document.getElementById('btnStartRec').onclick = () => {
+      if (!currentGPS) {
+        alert('ממתין לנעילת אות GPS... צא לשטח פתוח ואשר הרשאת מיקום.');
+        return;
+      }
+      requestWakeLock();
+      recActive = true;
+      recPts = [];
+      recTotalDist = 0;
+      recStartTs = Date.now();
+      if (routePoly) { map.removeLayer(routePoly); routePoly = null; }
+      if (liveRecPoly) map.removeLayer(liveRecPoly);
+      liveRecPoly = L.polyline([[currentGPS.lat, currentGPS.lng]], { color: '#ef4444', weight: 6, opacity: 0.75 }).addTo(map);
+      if (startMarker) map.removeLayer(startMarker);
+      startMarker = L.marker([currentGPS.lat, currentGPS.lng], { icon: startPinIcon }).addTo(map);
+
+      pushRecSample(currentGPS);
+      playTone(880, 0.18);
+
+      document.getElementById('btnStartRec').style.display = 'none';
+      document.getElementById('btnStopRec').style.display = 'inline-flex';
+
+      // High-rate 5Hz sampler + UI updater
+      recTimer = setInterval(() => {
+        if (!recActive || !currentGPS) return;
+        const elapsed = Date.now() - recStartTs;
+        const lastT = recPts.length ? recPts[recPts.length - 1][0] : 0;
+        if (elapsed - lastT >= 200) pushRecSample(currentGPS);
+
+        document.getElementById('recTime').textContent = fmtTime(elapsed);
+        document.getElementById('recDist').textContent = recTotalDist >= 1000
+          ? `${(recTotalDist/1000).toFixed(2)} ק"מ`
+          : `${Math.round(recTotalDist)} מ'`;
+        document.getElementById('recSpeed').textContent = Math.round(currentGPS.speedKmh);
+        const kb = ((recPts.length * 42) / 1024).toFixed(1);
+        document.getElementById('recKB').textContent = `${kb} KB`;
+      }, 200);
+    };
+
+    document.getElementById('btnStopRec').onclick = async () => {
+      recActive = false;
+      clearInterval(recTimer);
+      releaseWakeLock();
+      if (currentGPS) pushRecSample(currentGPS);
+
+      if (recPts.length < 3 || recTotalDist < 10) {
+        alert('המסלול קצר מדי (נדרשים לפחות 10 מטרים של תנועה).');
+        if (liveRecPoly) { map.removeLayer(liveRecPoly); liveRecPoly = null; }
+        appMode = 'hub';
+        showPanel('panelHub');
+        return;
+      }
+
+      const dur = recPts[recPts.length - 1][0];
+      const nameInput = document.getElementById('inputTrackName').value.trim();
+      const track = {
+        id: 'trk_' + Date.now(),
+        name: nameInput || `מסלול ${new Date().toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit'})}`,
+        createdAt: Date.now(),
+        durationMs: dur,
+        totalDist: recTotalDist,
+        avgSpeed: dur > 0 ? (recTotalDist / (dur / 1000)) * 3.6 : 0,
+        pts: recPts
+      };
+
+      await dbSave(track);
+      if (liveRecPoly) { map.removeLayer(liveRecPoly); liveRecPoly = null; }
+      selectedTrack = track;
+      playTone(1046, 0.22);
+      appMode = 'hub';
+      showPanel('panelHub');
+      drawTrackOnMap(track);
+      loadHub();
+    };
+
+    // --- Interpolation of Ghost & Route Projection ---
+    function sampleGhostAtTime(pts, tMs) {
+      if (!pts || pts.length === 0) return null;
+      if (tMs <= pts[0][0]) return { lat: pts[0][1], lng: pts[0][2], speed: pts[0][3], dist: pts[0][4], heading: pts[0][5] };
+      const last = pts[pts.length - 1];
+      if (tMs >= last[0]) return { lat: last[1], lng: last[2], speed: 0, dist: last[4], heading: last[5] };
+
+      // Binary search
+      let lo = 0, hi = pts.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (pts[mid][0] <= tMs) lo = mid; else hi = mid;
+      }
+      const a = pts[lo], b = pts[hi];
+      const span = b[0] - a[0] || 1;
+      const r = (tMs - a[0]) / span;
+      return {
+        lat: a[1] + (b[1] - a[1]) * r,
+        lng: a[2] + (b[2] - a[2]) * r,
+        speed: a[3] + (b[3] - a[3]) * r,
+        dist: a[4] + (b[4] - a[4]) * r,
+        heading: calcBearing(a[1], a[2], b[1], b[2]) || a[5]
+      };
+    }
+
+    function projectProgressOnRoute(pts, lat, lng) {
+      let bestIdx = 0, bestD = Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const d = haversine(lat, lng, pts[i][1], pts[i][2]);
+        if (d < bestD) { bestD = d; bestIdx = i; }
+      }
+      return { distAlong: pts[bestIdx][4], timeAtSameSpot: pts[bestIdx][0], offTrackMeters: bestD };
+    }
+
+    // --- Live Arcade Race Engine ---
+    let activeTrack = null;
+    let raceStartTs = 0;
+    let raceRaf = null;
+    let raceRunPts = [];
+    let raceRunDist = 0;
+    let lastLoggedSec = 0;
+    let wasAhead = null;
+    let sectorDone = [false, false, false];
+
+    document.getElementById('btnToggleTele').onclick = () => {
+      document.getElementById('teleWrap').classList.toggle('open');
+    };
+
+    function startRaceCountdown(track) {
+      if (!currentGPS) {
+        alert('ממתין לנעילת GPS לפני הזינוק...');
+        return;
+      }
+      activeTrack = track;
+      drawTrackOnMap(track);
+      requestWakeLock();
+
+      const overlay = document.getElementById('countdownOverlay');
+      const lb1 = document.getElementById('lb1');
+      const lb2 = document.getElementById('lb2');
+      const lb3 = document.getElementById('lb3');
+      const num = document.getElementById('countNum');
+
+      lb1.className = 'light-bulb'; lb2.className = 'light-bulb'; lb3.className = 'light-bulb';
+      overlay.style.display = 'flex';
+
+      let step = 3;
+      num.textContent = '3';
+      lb1.classList.add('red');
+      playTone(440, 0.14);
+
+      const iv = setInterval(() => {
+        step--;
+        if (step === 2) {
+          num.textContent = '2'; lb2.classList.add('red'); playTone(440, 0.14);
+        } else if (step === 1) {
+          num.textContent = '1'; lb3.classList.add('red'); playTone(440, 0.14);
+        } else if (step === 0) {
+          num.textContent = 'צא!';
+          lb1.className = 'light-bulb green';
+          lb2.className = 'light-bulb green';
+          lb3.className = 'light-bulb green';
+          playTone(880, 0.28, 'sawtooth');
+        } else {
+          clearInterval(iv);
+          overlay.style.display = 'none';
+          beginLiveRace();
+        }
+      }, 850);
+    }
+
+    function beginLiveRace() {
+      appMode = 'racing';
+      autoZoomOn = true;
+      btnAutoZoom.classList.add('on');
+      showPanel('panelRace');
+      document.getElementById('teleBody').innerHTML = '';
+      ['sec1','sec2','sec3'].forEach((id, i) => {
+        const el = document.getElementById(id);
+        el.className = 'sector-chip';
+        el.textContent = `S${i+1} • --`;
+      });
+
+      raceStartTs = Date.now();
+      raceRunPts = [];
+      raceRunDist = 0;
+      lastLoggedSec = 0;
+      wasAhead = null;
+      sectorDone = [false, false, false];
+
+      const loop = () => {
+        if (appMode !== 'racing') return;
+        const elapsed = Date.now() - raceStartTs;
+        const g = sampleGhostAtTime(activeTrack.pts, elapsed);
+
+        if (g) {
+          ghostMarker = updateCarMarker(ghostMarker, g.lat, g.lng, g.heading, true);
+        }
+
+        if (currentGPS && g) {
+          // Record current run point at ~5Hz
+          const lastSampleT = raceRunPts.length ? raceRunPts[raceRunPts.length - 1][0] : -999;
+          if (elapsed - lastSampleT >= 200) {
+            if (raceRunPts.length > 0) {
+              const prev = raceRunPts[raceRunPts.length - 1];
+              const d = haversine(prev[1], prev[2], currentGPS.lat, currentGPS.lng);
+              if (d >= 0.4) raceRunDist += d;
+            }
+            raceRunPts.push([
+              elapsed,
+              Number(currentGPS.lat.toFixed(6)),
+              Number(currentGPS.lng.toFixed(6)),
+              Number(currentGPS.speedKmh.toFixed(1)),
+              Number(raceRunDist.toFixed(1)),
+              Math.round(currentGPS.heading || 0)
+            ]);
+          }
+
+          // Project player along recorded route
+          const proj = projectProgressOnRoute(activeTrack.pts, currentGPS.lat, currentGPS.lng);
+          const deltaMs = elapsed - proj.timeAtSameSpot; // negative = ahead!
+          const gapMeters = proj.distAlong - g.dist; // positive = ahead!
+
+          const deltaSec = (deltaMs / 1000);
+          const deltaEl = document.getElementById('raceDelta');
+          deltaEl.textContent = `${deltaSec <= 0 ? '' : '+'}${deltaSec.toFixed(2)}s`;
+          deltaEl.className = 'delta-val ' + (deltaSec <= 0 ? 'ahead' : 'behind');
+
+          document.getElementById('raceGapMeters').innerHTML =
+            `${gapMeters >= 0 ? '+' : ''}${gapMeters.toFixed(1)} מ' • <span>${fmtTime(elapsed)}</span>`;
+          document.getElementById('raceSpeed').textContent = Math.round(currentGPS.speedKmh);
+          document.getElementById('ghostSpeed').textContent = Math.round(g.speed);
+          const remain = Math.max(0, activeTrack.totalDist - proj.distAlong);
+          document.getElementById('raceRemain').textContent = `${Math.round(remain)} מ'`;
+
+          // Tug of War bar (-30m to +30m)
+          const pct = Math.max(6, Math.min(94, 50 + (gapMeters / 30) * 44));
+          const dot = document.getElementById('tugDot');
+          dot.style.left = `${pct}%`;
+          dot.style.background = gapMeters >= 0 ? '#22c55e' : '#ef4444';
+
+          // Overtake detection (after first 3 seconds)
+          if (elapsed > 3000 && Math.abs(gapMeters) > 2.0) {
+            const nowAhead = gapMeters > 0;
+            if (wasAhead !== null && nowAhead !== wasAhead) {
+              sfxOvertake(nowAhead);
+              flashBanner(nowAhead ? '⚡ עקיפה! עלית להובלה' : '👻 הרוח עקפה אותך!', nowAhead ? 'rgba(22,163,74,0.92)' : 'rgba(220,38,38,0.92)');
+            }
+            wasAhead = nowAhead;
+          }
+
+          // Sectors S1 (33%), S2 (66%), S3 (95%)
+          [0.33, 0.66, 0.95].forEach((ratio, idx) => {
+            if (!sectorDone[idx] && proj.distAlong >= activeTrack.totalDist * ratio) {
+              sectorDone[idx] = true;
+              const chip = document.getElementById(`sec${idx+1}`);
+              const sTxt = `${deltaSec <= 0 ? '' : '+'}${deltaSec.toFixed(2)}s`;
+              chip.textContent = `S${idx+1} • ${sTxt}`;
+              chip.className = 'sector-chip ' + (deltaSec < -0.5 ? 'fast' : (deltaSec <= 0 ? 'good' : 'slow'));
+              playTone(deltaSec <= 0 ? 784 : 330, 0.12);
+            }
+          });
+
+          // Second-by-Second Live Comparison Row
+          const wholeSec = Math.floor(elapsed / 1000);
+          if (wholeSec > lastLoggedSec) {
+            lastLoggedSec = wholeSec;
+            const tr = document.createElement('tr');
+            const diffColor = gapMeters >= 0 ? '#4ade80' : '#f87171';
+            tr.innerHTML = `
+              <td>${wholeSec}s</td>
+              <td>${Math.round(g.dist)}מ' (${Math.round(g.speed)} קמ"ש)</td>
+              <td>${Math.round(proj.distAlong)}מ' (${Math.round(currentGPS.speedKmh)} קמ"ש)</td>
+              <td style="color:${diffColor};font-weight:800;direction:ltr">${gapMeters >= 0 ? '+' : ''}${gapMeters.toFixed(1)}</td>
+            `;
+            const tbody = document.getElementById('teleBody');
+            tbody.insertBefore(tr, tbody.firstChild);
+          }
+
+          // Battle Auto-Zoom (Z22 on overlap!)
+          updateBattleCamera(currentGPS.lat, currentGPS.lng, g.lat, g.lng);
+
+          // Auto Finish Detection when reaching finish pin
+          const endPt = activeTrack.pts[activeTrack.pts.length - 1];
+          const distToFinish = haversine(currentGPS.lat, currentGPS.lng, endPt[1], endPt[2]);
+          if (proj.distAlong >= activeTrack.totalDist * 0.75 && distToFinish <= 18 && elapsed > 4000) {
+            finishRace(elapsed);
+            return;
+          }
+        }
+
+        raceRaf = requestAnimationFrame(loop);
+      };
+      raceRaf = requestAnimationFrame(loop);
+    }
+
+    function finishRace(finalMs) {
+      appMode = 'podium';
+      cancelAnimationFrame(raceRaf);
+      releaseWakeLock();
+      document.getElementById('battlePill').style.display = 'none';
+      document.getElementById('radarPill').style.display = 'none';
+
+      const diffMs = finalMs - activeTrack.durationMs;
+      const win = diffMs <= 0;
+      sfxFinish(win);
+
+      document.getElementById('podiumTitle').textContent = win ? '🏆 שיא מסלול חדש!' : '🏁 סיום מרוץ';
+      document.getElementById('podMyTime').textContent = fmtTime(finalMs);
+      document.getElementById('podGhostTime').textContent = fmtTime(activeTrack.durationMs);
+
+      const diffEl = document.getElementById('podDiff');
+      const diffSec = diffMs / 1000;
+      diffEl.textContent = `${diffSec <= 0 ? '' : '+'}${diffSec.toFixed(2)}s`;
+      diffEl.className = 'delta-val ' + (win ? 'ahead' : 'behind');
+
+      const btnSavePB = document.getElementById('btnSaveNewPB');
+      btnSavePB.style.display = (win && raceRunPts.length > 3) ? 'inline-flex' : 'none';
+      btnSavePB.onclick = async () => {
+        activeTrack.pts = raceRunPts;
+        activeTrack.durationMs = finalMs;
+        activeTrack.totalDist = Math.max(activeTrack.totalDist, raceRunDist);
+        activeTrack.avgSpeed = (activeTrack.totalDist / (finalMs / 1000)) * 3.6;
+        await dbSave(activeTrack);
+        btnSavePB.style.display = 'none';
+        flashBanner('💾 השיא החדש נשמר!');
+      };
+
+      // Interactive Replay Slider with Z22 Overlap Zoom
+      const maxT = Math.max(finalMs, activeTrack.durationMs);
+      const slider = document.getElementById('replaySlider');
+      slider.value = 1000;
+      document.getElementById('replayTimeLbl').textContent = `${(maxT/1000).toFixed(1)}s`;
+      slider.oninput = () => {
+        const t = (Number(slider.value) / 1000) * maxT;
+        document.getElementById('replayTimeLbl').textContent = `${(t/1000).toFixed(1)}s`;
+        const g = sampleGhostAtTime(activeTrack.pts, t);
+        const p = sampleGhostAtTime(raceRunPts, t);
+        if (g) ghostMarker = updateCarMarker(ghostMarker, g.lat, g.lng, g.heading, true);
+        if (p) playerMarker = updateCarMarker(playerMarker, p.lat, p.lng, p.heading, false);
+        if (g && p) {
+          const d = haversine(p.lat, p.lng, g.lat, g.lng);
+          const z = d <= 8 ? 22 : (d <= 25 ? 20.3 : 18.8);
+          map.setView([(p.lat + g.lat)/2, (p.lng + g.lng)/2], z, { animate: false });
+        }
+      };
+
+      showPanel('panelPodium');
+    }
+
+    document.getElementById('btnFinishManual').onclick = () => {
+      finishRace(Date.now() - raceStartTs);
+    };
+    document.getElementById('btnAbortRace').onclick = () => {
+      appMode = 'hub';
+      cancelAnimationFrame(raceRaf);
+      releaseWakeLock();
+      document.getElementById('battlePill').style.display = 'none';
+      document.getElementById('radarPill').style.display = 'none';
+      if (ghostMarker) { map.removeLayer(ghostMarker); ghostMarker = null; }
+      showPanel('panelHub');
+    };
+    document.getElementById('btnBackHub').onclick = () => {
+      appMode = 'hub';
+      if (ghostMarker) { map.removeLayer(ghostMarker); ghostMarker = null; }
+      showPanel('panelHub');
+      loadHub();
+    };
+    document.getElementById('btnRaceAgain').onclick = () => {
+      if (activeTrack) startRaceCountdown(activeTrack);
+    };
+
+    // --- Export / Import JSON ---
+    document.getElementById('btnExport').onclick = async () => {
+      const all = await dbGetAll();
+      if (!all.length) { alert('אין מסלולים לייצוא.'); return; }
+      const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ghost-racer-tracks-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    };
+    document.getElementById('btnImport').onclick = () => document.getElementById('fileImport').click();
+    document.getElementById('fileImport').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const txt = await file.text();
+        const data = JSON.parse(txt);
+        const arr = Array.isArray(data) ? data : [data];
+        for (const t of arr) {
+          if (t && t.id && Array.isArray(t.pts)) await dbSave(t);
+        }
+        flashBanner('📂 המסלולים יובאו בהצלחה!');
+        loadHub();
+      } catch (_) {
+        alert('קובץ JSON לא תקין.');
+      }
+      e.target.value = '';
+    };
+  </script>
+</body>
+</html>
